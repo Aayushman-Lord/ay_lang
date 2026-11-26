@@ -131,16 +131,25 @@ fn lexer(code: &str) -> Vec<Token> {
         } else if code_chars[count] == '"' {
             count += 1;
             let mut str_ = String::from("");
-
+            let mut found = false;
             loop {
-                if code_chars.len() <= count || code_chars[count] == '"' {
+                if code_chars.len() <= count {
+                    break;
+                }
+                if code_chars[count] == '"' {
+                    found = true;
                     break;
                 }
                 str_ += &code_chars[count].to_string();
 
                 count += 1;
             }
-            count+=1;
+            
+            if !found {
+                panic!("Error: missing closing '\"'.");
+            }
+
+            count += 1;
             lexed_code.push(Token {
                 type_: TokenType::STRING,
                 val_: Option::Some(str_),
@@ -458,7 +467,7 @@ impl Parser {
                 self.advance();
                 Option::Some(ASTNode::String(StringNode { value: token.val_ }))
             }
-            
+
             TokenType::LPAREN => {
                 self.advance();
                 let exp = self.expression();
@@ -759,6 +768,12 @@ impl Interpreter {
                             panic!("Error: cannot use operator here");
                         }
                     },
+                    (DTypes::float(l), DTypes::str(r)) => match op {
+                        TokenType::PLUS => DTypes::str(l.to_string() + &r),
+                        _ => { 
+                            panic!("Error: cannot use operator here");
+                        }
+                    },
                     (DTypes::str(l), DTypes::str(r)) => match op {
                         TokenType::PLUS => DTypes::str(l + &r),
                         _ => {
@@ -766,7 +781,7 @@ impl Interpreter {
                         }
                     },
                     _ => DTypes::str(
-                        "Error: cannot perform arithmetic on non-numeric values".to_owned(),
+                        "Error: cannot perform arithmetic on thease values".to_owned(),
                     ),
                 }
             }
@@ -839,7 +854,7 @@ impl Interpreter {
                 result.clone()
             }
             ASTNode::String(str_node) => {
-                if str_node.value == Option::None{
+                if str_node.value == Option::None {
                     return DTypes::str(String::from(""));
                 }
                 DTypes::str(str_node.value.unwrap())

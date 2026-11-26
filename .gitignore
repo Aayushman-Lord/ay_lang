@@ -1,9 +1,6 @@
-# Rust build output
+
 /target/
 
-# Compiled binaries
-*.exe
-*.o
-
-# VS Code workspace settings (optional)
 /.vscode/
+
+/generator.py

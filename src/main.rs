@@ -1,6 +1,5 @@
 use core::{fmt, panic};
 use std::collections::HashMap;
-use std::fmt::Alignment::Right;
 use std::{fs, process::exit, vec};
 
 //  Token Vector Display trait
@@ -29,6 +28,7 @@ enum TokenType {
     INT,
     FLOAT,
     BOOL,
+    STRING,
     PLUS,
     MINUS,
     MUL,
@@ -38,11 +38,11 @@ enum TokenType {
     NL,
     // comprasion ops
     EQUALTO,
+    NOTEQUALTO,
     GREATERTHAN,
     LESSTHAN,
     GREATERTHANEQUALTO,
     LESSTHANEQUALTO,
-    NOTEQUALTO,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +127,24 @@ fn lexer(code: &str) -> Vec<Token> {
             });
 
             count += 1;
+            continue;
+        } else if code_chars[count] == '"' {
+            count += 1;
+            let mut str_ = String::from("");
+
+            loop {
+                if code_chars.len() <= count || code_chars[count] == '"' {
+                    break;
+                }
+                str_ += &code_chars[count].to_string();
+
+                count += 1;
+            }
+            count+=1;
+            lexed_code.push(Token {
+                type_: TokenType::STRING,
+                val_: Option::Some(str_),
+            });
             continue;
         } else if code_chars[count] == '+' {
             lexed_code.push(Token {
@@ -291,6 +309,12 @@ enum ASTNode {
     VariableDeclareation(VariableDeclareationNode),
     Identifier_(Identifier),
     Comprasion(CompOpNode),
+    String(StringNode),
+}
+
+#[derive(Debug, Clone)]
+struct StringNode {
+    value: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -430,6 +454,11 @@ impl Parser {
                 }))
             }
 
+            TokenType::STRING => {
+                self.advance();
+                Option::Some(ASTNode::String(StringNode { value: token.val_ }))
+            }
+            
             TokenType::LPAREN => {
                 self.advance();
                 let exp = self.expression();
@@ -666,7 +695,7 @@ struct Interpreter {
 enum DTypes {
     float(f64),
     str(String),
-    boolean(bool)
+    boolean(bool),
 }
 
 impl Interpreter {
@@ -691,14 +720,14 @@ impl Interpreter {
                             return DTypes::str(
                                 "Error: cannot use '+' on an alone string/bool".to_owned(),
                             );
-                        },
+                        }
                     };
                 } else if op == TokenType::MINUS {
                     let mut value = Self::visit(self, *u_node.operand);
 
                     match value {
                         DTypes::float(f) => return DTypes::float(f * -1.0),
-                        _=> {
+                        _ => {
                             return DTypes::str(
                                 "Error: cannot use '-' on an alone string/bool".to_owned(),
                             );
@@ -724,13 +753,13 @@ impl Interpreter {
                             panic!("Unknown operator in binary operation");
                         }
                     },
-                    (DTypes::str(l), DTypes::float(r))=> match op{
+                    (DTypes::str(l), DTypes::float(r)) => match op {
                         TokenType::PLUS => DTypes::str(l + &r.to_string()),
                         _ => {
                             panic!("Error: cannot use operator here");
                         }
                     },
-                    (DTypes::str(l), DTypes::str(r))=> match op{
+                    (DTypes::str(l), DTypes::str(r)) => match op {
                         TokenType::PLUS => DTypes::str(l + &r),
                         _ => {
                             panic!("Error: cannot use operator here");
@@ -745,45 +774,48 @@ impl Interpreter {
                 let op = b_node.op;
                 let left = self.visit(*b_node.left);
                 let right = self.visit(*b_node.right);
-                
-                match (left, right){
-                    (DTypes::float(l), DTypes::float(r)) => match op{
+
+                match (left, right) {
+                    (DTypes::float(l), DTypes::float(r)) => match op {
                         TokenType::EQUALTO => {
-                            if l == r{
+                            if l == r {
                                 return DTypes::boolean(true);
                             }
-                            return DTypes::boolean(false)
-                        },
+                            return DTypes::boolean(false);
+                        }
                         TokenType::NOTEQUALTO => {
-                            if l != r{
+                            if l != r {
                                 return DTypes::boolean(true);
                             }
-                            return DTypes::boolean(false)
-                        },
+                            return DTypes::boolean(false);
+                        }
                         TokenType::LESSTHAN => {
-                            if l < r{
+                            if l < r {
                                 return DTypes::boolean(true);
                             }
-                            return DTypes::boolean(false)
-                        },TokenType::GREATERTHAN => {
-                            if l > r{
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::GREATERTHAN => {
+                            if l > r {
                                 return DTypes::boolean(true);
                             }
-                            return DTypes::boolean(false)
-                        },TokenType::LESSTHANEQUALTO => {
-                            if l <= r{
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::LESSTHANEQUALTO => {
+                            if l <= r {
                                 return DTypes::boolean(true);
                             }
-                            return DTypes::boolean(false)
-                        },TokenType::GREATERTHANEQUALTO => {
-                            if l >= r{
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::GREATERTHANEQUALTO => {
+                            if l >= r {
                                 return DTypes::boolean(true);
                             }
-                            return DTypes::boolean(false)
-                        },
-                        _=> panic!("Error: unkown Op.")
+                            return DTypes::boolean(false);
+                        }
+                        _ => panic!("Error: unkown Op."),
                     },
-                    _=> panic!("Error: mismatched Dtypes")
+                    _ => panic!("Error: mismatched Dtypes"),
                 }
 
                 todo!();
@@ -805,6 +837,12 @@ impl Interpreter {
                     .expect("Error: Variable not found");
 
                 result.clone()
+            }
+            ASTNode::String(str_node) => {
+                if str_node.value == Option::None{
+                    return DTypes::str(String::from(""));
+                }
+                DTypes::str(str_node.value.unwrap())
             }
             _ => {
                 println!("Error: Unkown node");

@@ -695,7 +695,6 @@ impl Parser {
 // ############
 // Interpreter
 // ############
-
 struct Interpreter {
     var_list: HashMap<String, DTypes>,
 }
@@ -880,6 +879,9 @@ fn main() {
 
     let lexed_code = lexer(&code);
 
+    if lexed_code.is_empty(){
+        return
+    }
     let current_token = Some(lexed_code[0].clone());
 
     let mut parser = Parser {

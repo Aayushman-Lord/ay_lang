@@ -43,6 +43,9 @@ enum TokenType {
     LESSTHAN,
     GREATERTHANEQUALTO,
     LESSTHANEQUALTO,
+    // Statement tokens
+    LCURLPAREN,
+    RCURLPAREN,
 }
 
 #[derive(Debug, Clone)]
@@ -144,7 +147,7 @@ fn lexer(code: &str) -> Vec<Token> {
 
                 count += 1;
             }
-            
+
             if !found {
                 panic!("Error: missing closing '\"'.");
             }
@@ -183,6 +186,20 @@ fn lexer(code: &str) -> Vec<Token> {
             });
             count += 1;
             continue;
+        } else if code_chars[count] == '{' {
+            lexed_code.push(Token {
+                type_: TokenType::LCURLPAREN,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '}' {
+            lexed_code.push(Token {
+                type_: TokenType::RCURLPAREN,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
         } else if code_chars[count] == '(' {
             lexed_code.push(Token {
                 type_: TokenType::LPAREN,
@@ -197,18 +214,18 @@ fn lexer(code: &str) -> Vec<Token> {
             });
             count += 1;
             continue;
-        } else if code_chars[count] == '=' {
-            lexed_code.push(Token {
-                type_: TokenType::EQ,
-                val_: Option::None,
-            });
-            count += 1;
         } else if code_chars[count] == '=' && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::EQUALTO,
                 val_: Option::None,
             });
+        } else if code_chars[count] == '=' {
+            lexed_code.push(Token {
+                type_: TokenType::EQ,
+                val_: Option::None,
+            });
+            count += 1;
         } else if code_chars[count] == '>' && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
@@ -270,6 +287,31 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::BOOL,
                 val_: Option::Some("false".to_owned()),
             })
+        } else if code_chars[count] == ';' || code_chars[count] == '\n' {
+            lexed_code.push(Token {
+                type_: TokenType::NL,
+                val_: Option::None,
+            });
+            count += 1;
+        } else if code_chars[count] == 'i' && count + 1 < code_len && code_chars[count + 1] == 'f' {
+            count += 2;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Option::Some("IF".to_string()),
+            })
+        } else if code_chars[count] == 'e'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'l'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 's'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'e'
+        {
+            count += 4;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Option::Some("ELSE".to_string()),
+            })
         } else if code_chars[count].is_ascii_alphabetic() {
             let mut id_string = String::from("");
 
@@ -287,12 +329,6 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::IDENITFIER,
                 val_: Option::Some(id_string),
             })
-        } else if code_chars[count] == ';' || code_chars[count] == '\n' {
-            lexed_code.push(Token {
-                type_: TokenType::NL,
-                val_: Option::None,
-            });
-            count += 1;
         } else {
             println!(
                 "Error: Invalid Token: {} index: {}",
@@ -319,6 +355,7 @@ enum ASTNode {
     Identifier_(Identifier),
     Comprasion(CompOpNode),
     String(StringNode),
+    If(IfNode),
 }
 
 #[derive(Debug, Clone)]
@@ -388,6 +425,13 @@ struct CompOpNode {
     right: Box<ASTNode>,
 }
 
+#[derive(Debug, Clone)]
+struct IfNode {
+    condition: Box<Option<ASTNode>>,
+    body: Vec<ASTNode>,
+    else_body: Option<Vec<ASTNode>>,
+}
+
 // ###########
 //   PARSER
 // ###########
@@ -402,7 +446,7 @@ impl Parser {
         let mut statements: Vec<ASTNode> = vec![];
 
         while self.index < self.tokens.len() {
-            let node = self.expression();
+            let node = self.statement();
             statements.push(node.unwrap());
 
             if self.current_token.is_none() {
@@ -487,7 +531,7 @@ impl Parser {
                 exit(1);
             }
             _ => {
-                println!("Error: Unkown token type.");
+                println!("Factor: Error: Unkown token type: {}", token);
                 exit(1);
             }
         }
@@ -690,6 +734,120 @@ impl Parser {
             return self.comprasion();
         }
     }
+
+    fn statement(&mut self) -> Option<ASTNode> {
+        if self.current_token.is_none() {
+            return self.expression();
+        }
+
+        let current_token = self.current_token.clone().unwrap();
+
+        if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
+            && current_token.val_ == Option::Some("IF".to_string())
+        {
+            self.advance();
+            while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                self.advance();
+            }
+            let condition = self.expression();
+
+            let mut else_body: Vec<ASTNode> = vec![];
+
+            let mut if_body: Vec<ASTNode> = vec![];
+
+            if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
+                while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                    self.advance();
+                }
+                if_body.push(match self.expression() {
+                    Option::Some(s) => s,
+                    Option::None => panic!("Error: No body provided for if statement."),
+                });
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+                if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
+                    && self.current_token.clone().unwrap().val_ == Some("ELSE".to_string())
+                {
+                    self.advance();
+                    if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
+                        self.advance();
+
+                        while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                            self.advance();
+                        }
+
+                        else_body.push(self.expression().unwrap());
+                    }
+
+                    if !else_body.is_empty() {
+                        return Some(ASTNode::If(IfNode {
+                            condition: Box::new(condition),
+                            body: if_body,
+                            else_body: Some(else_body),
+                        }));
+                    }
+                }
+                return Some(ASTNode::If(IfNode {
+                    condition: Box::new(condition),
+                    body: if_body,
+                    else_body: Option::None,
+                }));
+            }
+            self.advance();
+
+            while self.current_token.clone().unwrap().type_ != TokenType::RCURLPAREN {
+                while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                    self.advance();
+                }
+                if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN {
+                    break;
+                }
+                if_body.push(match self.expression() {
+                    Option::Some(s) => s,
+                    Option::None => break,
+                });
+                self.advance();
+            }
+            self.advance();
+            if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
+                && self.current_token.clone().unwrap().val_ == Some("ELSE".to_string())
+            {
+                self.advance();
+                if self.current_token.clone().unwrap().type_ == TokenType::LCURLPAREN {
+                    self.advance();
+                    while self.current_token.clone().unwrap().type_ != TokenType::RCURLPAREN {
+                        while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                            self.advance();
+                        }
+                        else_body.push(self.expression().unwrap());
+                        self.advance();
+                    }
+                    self.advance();
+                }
+
+                if !else_body.is_empty() {
+                    return Some(ASTNode::If(IfNode {
+                        condition: Box::new(condition),
+                        body: if_body,
+                        else_body: Some(else_body),
+                    }));
+                }
+            }
+
+            self.advance();
+            return Option::Some(ASTNode::If(IfNode {
+                condition: Box::new(condition),
+                body: if_body,
+                else_body: Option::None,
+            }));
+        }
+        self.expression()
+    }
 }
 
 // ############
@@ -769,7 +927,7 @@ impl Interpreter {
                     },
                     (DTypes::float(l), DTypes::str(r)) => match op {
                         TokenType::PLUS => DTypes::str(l.to_string() + &r),
-                        _ => { 
+                        _ => {
                             panic!("Error: cannot use operator here");
                         }
                     },
@@ -779,9 +937,9 @@ impl Interpreter {
                             panic!("Error: cannot use operator here");
                         }
                     },
-                    _ => DTypes::str(
-                        "Error: cannot perform arithmetic on thease values".to_owned(),
-                    ),
+                    _ => {
+                        DTypes::str("Error: cannot perform arithmetic on thease values".to_owned())
+                    }
                 }
             }
             ASTNode::Comprasion(b_node) => {
@@ -858,8 +1016,42 @@ impl Interpreter {
                 }
                 DTypes::str(str_node.value.unwrap())
             }
+            ASTNode::If(if_node) => {
+                let mut condition = self.visit(if_node.condition.unwrap());
+
+                match condition {
+                    DTypes::boolean(b) => {
+                        if b == true {
+                            for node in if_node.body {
+                                match self.visit(node) {
+                                    DTypes::boolean(b) => println!("{}", b),
+                                    DTypes::str(s) => println!("{}", s),
+                                    DTypes::float(f) => println!("{}", f),
+                                    _ => panic!("Interpreter: Error: encountred unkown node."),
+                                }
+                            }
+                        }
+
+                        if let Some(nodes) = if_node.else_body {
+                            for node in nodes {
+                                match self.visit(node) {
+                                    DTypes::boolean(b) => println!("{}", b),
+                                    DTypes::str(s) => println!("{}", s),
+                                    DTypes::float(f) => println!("{}", f),
+                                    _ => panic!("Interpreter: Error: encountred unkown node."),
+                                }
+                            }
+                        }
+
+                        return DTypes::str(
+                            "Ignore: Generated by if condition node by interpreter.".to_string(),
+                        );
+                    }
+                    _ => panic!("Interpreter: Error: Expected a boolean as condition."),
+                }
+            }
             _ => {
-                println!("Error: Unkown node");
+                println!("Interpreter: Error: Unkown node");
                 exit(1);
             }
         }
@@ -879,8 +1071,8 @@ fn main() {
 
     let lexed_code = lexer(&code);
 
-    if lexed_code.is_empty(){
-        return
+    if lexed_code.is_empty() {
+        return;
     }
     let current_token = Some(lexed_code[0].clone());
 

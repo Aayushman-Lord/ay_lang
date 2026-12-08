@@ -742,6 +742,7 @@ impl Parser {
 
         let current_token = self.current_token.clone().unwrap();
 
+        // Process if/if-else statements
         if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
             && current_token.val_ == Option::Some("IF".to_string())
         {
@@ -759,7 +760,7 @@ impl Parser {
                 while self.current_token.clone().unwrap().type_ == TokenType::NL {
                     self.advance();
                 }
-                if_body.push(match self.expression() {
+                if_body.push(match self.statement() {
                     Option::Some(s) => s,
                     Option::None => panic!("Error: No body provided for if statement."),
                 });
@@ -781,7 +782,7 @@ impl Parser {
                             self.advance();
                         }
 
-                        else_body.push(self.expression().unwrap());
+                        else_body.push(self.statement().unwrap());
                     }
 
                     if !else_body.is_empty() {
@@ -807,7 +808,7 @@ impl Parser {
                 if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN {
                     break;
                 }
-                if_body.push(match self.expression() {
+                if_body.push(match self.statement() {
                     Option::Some(s) => s,
                     Option::None => break,
                 });
@@ -824,7 +825,7 @@ impl Parser {
                         while self.current_token.clone().unwrap().type_ == TokenType::NL {
                             self.advance();
                         }
-                        else_body.push(self.expression().unwrap());
+                        else_body.push(self.statement().unwrap());
                         self.advance();
                     }
                     self.advance();
@@ -864,11 +865,24 @@ enum DTypes {
     boolean(bool),
 }
 
+fn to_bool(s: String) -> bool{
+    if s == "true"{
+        return true;
+    }else if s == "false"{
+        return  false;
+    }else{
+        panic!("to_bool: Error: expected \"true\" or \"false\".")
+    }
+}
+
 impl Interpreter {
     fn visit(&mut self, node: ASTNode) -> DTypes {
         match node {
             ASTNode::Boolean(b_node) => {
-                return DTypes::str(b_node.token.val_.unwrap());
+                return DTypes::boolean(match b_node.token.val_{
+                    Some(s) => to_bool(s),
+                    _ => panic!("Interpreter: Error: Expected true/false got None")
+                });
             }
             ASTNode::Number(number) => {
                 let num_str = number.token.val_.unwrap();
@@ -1032,7 +1046,7 @@ impl Interpreter {
                             }
                         }
 
-                        if let Some(nodes) = if_node.else_body {
+                        else if let Some(nodes) = if_node.else_body {
                             for node in nodes {
                                 match self.visit(node) {
                                     DTypes::boolean(b) => println!("{}", b),
@@ -1074,7 +1088,7 @@ fn main() {
     if lexed_code.is_empty() {
         return;
     }
-    let current_token = Some(lexed_code[0].clone());
+    let current_token = Some(lexed_code[0   ].clone());
 
     let mut parser = Parser {
         tokens: lexed_code,

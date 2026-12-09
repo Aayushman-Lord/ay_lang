@@ -22,7 +22,7 @@ use std::{fs, process::exit, vec};
 // ################
 #[derive(Debug, PartialEq, Clone)]
 enum TokenType {
-    KEYWORD,
+    KEYWORD, // if, else, ladder
     IDENITFIER,
     EQ,
     INT,
@@ -214,7 +214,7 @@ fn lexer(code: &str) -> Vec<Token> {
             });
             count += 1;
             continue;
-        } else if code_chars[count] == '=' && code_chars[count + 1] == '=' {
+        } else if code_chars[count] == '=' && count + 1 < code_len && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::EQUALTO,
@@ -226,19 +226,19 @@ fn lexer(code: &str) -> Vec<Token> {
                 val_: Option::None,
             });
             count += 1;
-        } else if code_chars[count] == '>' && code_chars[count + 1] == '=' {
+        } else if code_chars[count] == '>' && count + 1 < code_len && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::GREATERTHANEQUALTO,
                 val_: Option::None,
             });
-        } else if code_chars[count] == '<' && code_chars[count + 1] == '=' {
+        } else if code_chars[count] == '<' && count + 1 < code_len && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::LESSTHANEQUALTO,
                 val_: Option::None,
             });
-        } else if code_chars[count] == '!' && code_chars[count + 1] == '=' {
+        } else if code_chars[count] == '!' && count + 1 < code_len && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::NOTEQUALTO,
@@ -257,8 +257,11 @@ fn lexer(code: &str) -> Vec<Token> {
                 val_: Option::None,
             });
         } else if code_chars[count] == 'l'
+            && count + 1 < code_len
             && code_chars[count + 1] == 'e'
+            && count + 2 < code_len
             && code_chars[count + 2] == 't'
+            && count + 3 < code_len
             && code_chars[count + 3] == ' '
         {
             count += 4;
@@ -267,9 +270,14 @@ fn lexer(code: &str) -> Vec<Token> {
                 val_: Option::Some("let".to_owned()),
             })
         } else if code_chars[count] == 't'
+            && count + 1 < code_len
             && code_chars[count + 1] == 'r'
+            && count + 2 < code_len
             && code_chars[count + 2] == 'u'
+            && count + 3 < code_len
             && code_chars[count + 3] == 'e'
+            && count + 4 < code_len
+            && code_chars[count + 4] == ' '
         {
             count += 4;
             lexed_code.push(Token {
@@ -277,10 +285,16 @@ fn lexer(code: &str) -> Vec<Token> {
                 val_: Option::Some("true".to_owned()),
             })
         } else if code_chars[count] == 'f'
+            && count + 1 < code_len
             && code_chars[count + 1] == 'a'
+            && count + 2 < code_len
             && code_chars[count + 2] == 'l'
+            && count + 3 < code_len
             && code_chars[count + 3] == 's'
+            && count + 4 < code_len
             && code_chars[count + 4] == 'e'
+            && count + 5 < code_len
+            && code_chars[count + 5] == ' '
         {
             count += 5;
             lexed_code.push(Token {
@@ -293,7 +307,12 @@ fn lexer(code: &str) -> Vec<Token> {
                 val_: Option::None,
             });
             count += 1;
-        } else if code_chars[count] == 'i' && count + 1 < code_len && code_chars[count + 1] == 'f' {
+        } else if code_chars[count] == 'i'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'f'
+            && count + 2 < code_len
+            && code_chars[count + 2] == ' '
+        {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
@@ -306,11 +325,32 @@ fn lexer(code: &str) -> Vec<Token> {
             && code_chars[count + 2] == 's'
             && count + 3 < code_len
             && code_chars[count + 3] == 'e'
+            && count + 4 < code_len
+            && code_chars[count + 4] == ' '
         {
             count += 4;
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("ELSE".to_string()),
+            })
+        } else if code_chars[count] == 'l'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'a'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'd'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'd'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'e'
+            && count + 5 < code_len
+            && code_chars[count + 5] == 'r'
+            && count + 4 < code_len
+            && code_chars[count + 6] == ' '
+        {
+            count += 6;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("LADDER".to_string()),
             })
         } else if code_chars[count].is_ascii_alphabetic() {
             let mut id_string = String::from("");
@@ -356,6 +396,7 @@ enum ASTNode {
     Comprasion(CompOpNode),
     String(StringNode),
     If(IfNode),
+    Ladder(LadderNode),
 }
 
 #[derive(Debug, Clone)]
@@ -432,6 +473,11 @@ struct IfNode {
     else_body: Option<Vec<ASTNode>>,
 }
 
+#[derive(Debug, Clone)]
+struct LadderNode {
+    ladder_list: HashMap<usize, (ASTNode, Vec<ASTNode>)>,
+}
+   
 // ###########
 //   PARSER
 // ###########
@@ -846,6 +892,68 @@ impl Parser {
                 body: if_body,
                 else_body: Option::None,
             }));
+        } else if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD // ladder statement
+            && current_token.val_ == Option::Some("LADDER".to_string())
+        {
+            self.advance();
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
+            if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
+                panic!("Statement: Error: expected left curly bracket.");
+            }
+            self.advance();
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
+            let mut ladder_list: HashMap<usize , (ASTNode, Vec<ASTNode>)> = HashMap::new();
+            let index:usize = 0;
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ != TokenType::RCURLPAREN)
+            {
+                let condition = self.expression()?;
+
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
+                {
+                    panic!("Statement: Error: epected left curly bracket.")
+                }
+                self.advance();
+                
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+
+                let mut nodes:Vec<ASTNode> = vec![];
+                while self.current_token.as_ref().is_some_and(|t| t.type_ != TokenType::RCURLPAREN){
+                    let node = self.statement()?;
+                    nodes.push(node);
+                }
+                ladder_list.insert(index, (condition, nodes));
+            }
         }
         self.expression()
     }
@@ -865,12 +973,12 @@ enum DTypes {
     boolean(bool),
 }
 
-fn to_bool(s: String) -> bool{
-    if s == "true"{
+fn to_bool(s: String) -> bool {
+    if s == "true" {
         return true;
-    }else if s == "false"{
-        return  false;
-    }else{
+    } else if s == "false" {
+        return false;
+    } else {
         panic!("to_bool: Error: expected \"true\" or \"false\".")
     }
 }
@@ -879,9 +987,9 @@ impl Interpreter {
     fn visit(&mut self, node: ASTNode) -> DTypes {
         match node {
             ASTNode::Boolean(b_node) => {
-                return DTypes::boolean(match b_node.token.val_{
+                return DTypes::boolean(match b_node.token.val_ {
                     Some(s) => to_bool(s),
-                    _ => panic!("Interpreter: Error: Expected true/false got None")
+                    _ => panic!("Interpreter: Error: Expected true/false got None"),
                 });
             }
             ASTNode::Number(number) => {
@@ -1044,9 +1152,7 @@ impl Interpreter {
                                     _ => panic!("Interpreter: Error: encountred unkown node."),
                                 }
                             }
-                        }
-
-                        else if let Some(nodes) = if_node.else_body {
+                        } else if let Some(nodes) = if_node.else_body {
                             for node in nodes {
                                 match self.visit(node) {
                                     DTypes::boolean(b) => println!("{}", b),
@@ -1088,7 +1194,7 @@ fn main() {
     if lexed_code.is_empty() {
         return;
     }
-    let current_token = Some(lexed_code[0   ].clone());
+    let current_token = Some(lexed_code[0].clone());
 
     let mut parser = Parser {
         tokens: lexed_code,

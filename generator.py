@@ -10,7 +10,7 @@ def make_name(n):
 lines = []
 
 # 10,000 variable declarations
-for i in range(1, 100001):
+for i in range(1, 10001):
     name = make_name(i)
 
     if i == 1:

@@ -1,0 +1,1273 @@
+use core::{fmt, panic};
+use std::collections::HashMap;
+use std::{fs, process::exit, vec};
+
+//  Token Vector Display trait
+
+// struct TokenVector {
+//     vec: Vec<Token>,
+// }
+
+// impl fmt::Display for TokenVector {
+//     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+//         for token in &self.vec {
+//             write!(f, " `{}` ", token)?;
+//         }
+//         Ok(())
+//     }
+// }
+
+// ################
+// Tokens and stuff
+// ################
+#[derive(Debug, PartialEq, Clone)]
+enum TokenType {
+    KEYWORD, // if, else, ladder
+    IDENITFIER,
+    EQ,
+    INT,
+    FLOAT,
+    BOOL,
+    STRING,
+    PLUS,
+    MINUS,
+    MUL,
+    DIV,
+    LPAREN,
+    RPAREN,
+    NL,
+    // comprasion ops
+    EQUALTO,
+    NOTEQUALTO,
+    GREATERTHAN,
+    LESSTHAN,
+    GREATERTHANEQUALTO,
+    LESSTHANEQUALTO,
+    // Statement tokens
+    LCURLPAREN,
+    RCURLPAREN,
+}
+
+#[derive(Debug, Clone)]
+struct Token {
+    type_: TokenType,
+    val_: Option<String>,
+}
+
+impl fmt::Display for Token {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let val = match &self.val_ {
+            Option::Some(some) => writeln!(f, "TYPE: '{:?}' VALUE: '{}'", self.type_, some),
+            Option::None => writeln!(f, "TYPE: '{:?}' VALUE:NULL", self.type_),
+        };
+        val
+    }
+}
+
+// #############
+//     LEXER
+// #############
+
+fn lexer(code: &str) -> Vec<Token> {
+    let code = code.to_string();
+    let mut count = 0;
+
+    let code_chars: Vec<char> = code.chars().collect();
+    let code_len = code_chars.len();
+
+    let mut lexed_code: Vec<Token> = vec![];
+
+    while count < code_len {
+        if code_chars[count] == ' ' || code_chars[count] == '\t' {
+            count += 1;
+            continue;
+        }
+
+        if code_chars[count].is_ascii_digit() {
+            if code_len > count + 1 && code_chars[count].is_ascii_digit() {
+                let mut is_float = false;
+
+                let mut number: String = code_chars[count].to_string();
+
+                if code_chars[count + 1] == '.' || code_chars[count + 1].is_ascii_digit() {
+                    number = number + &code_chars[count + 1].to_string();
+                    count += 1;
+                }
+                while code_len > count + 1 && code_chars[count + 1].is_ascii_digit() {
+                    count += 1;
+                    number = number + &code_chars[count].to_string();
+                }
+                if code_len > count + 1 && code_chars[count + 1] == '.' {
+                    count += 1;
+                    number = number + &code_chars[count].to_string();
+                    is_float = true;
+
+                    while code_len > count + 1 && code_chars[count + 1].is_ascii_digit() {
+                        count += 1;
+                        number = number + &code_chars[count].to_string();
+                    }
+                }
+                if is_float {
+                    lexed_code.push(Token {
+                        type_: TokenType::FLOAT,
+                        val_: Some(number),
+                    });
+                    count += 1;
+                    continue;
+                }
+
+                lexed_code.push(Token {
+                    type_: TokenType::INT,
+                    val_: Some(number),
+                });
+                count += 1;
+                continue;
+            }
+
+            lexed_code.push(Token {
+                type_: TokenType::INT,
+                val_: Some(code_chars[count].to_string()),
+            });
+
+            count += 1;
+            continue;
+        } else if code_chars[count] == '"' {
+            count += 1;
+            let mut str_ = String::from("");
+            let mut found = false;
+            loop {
+                if code_chars.len() <= count {
+                    break;
+                }
+                if code_chars[count] == '"' {
+                    found = true;
+                    break;
+                }
+                str_ += &code_chars[count].to_string();
+
+                count += 1;
+            }
+
+            if !found {
+                panic!("Error: missing closing '\"'.");
+            }
+
+            count += 1;
+            lexed_code.push(Token {
+                type_: TokenType::STRING,
+                val_: Option::Some(str_),
+            });
+            continue;
+        } else if code_chars[count] == '+' {
+            lexed_code.push(Token {
+                type_: TokenType::PLUS,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '-' {
+            lexed_code.push(Token {
+                type_: TokenType::MINUS,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '*' {
+            lexed_code.push(Token {
+                type_: TokenType::MUL,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '/' {
+            lexed_code.push(Token {
+                type_: TokenType::DIV,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '{' {
+            lexed_code.push(Token {
+                type_: TokenType::LCURLPAREN,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '}' {
+            lexed_code.push(Token {
+                type_: TokenType::RCURLPAREN,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '(' {
+            lexed_code.push(Token {
+                type_: TokenType::LPAREN,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == ')' {
+            lexed_code.push(Token {
+                type_: TokenType::RPAREN,
+                val_: Option::None,
+            });
+            count += 1;
+            continue;
+        } else if code_chars[count] == '=' && count + 1 < code_len && code_chars[count + 1] == '=' {
+            count += 2;
+            lexed_code.push(Token {
+                type_: TokenType::EQUALTO,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == '=' {
+            lexed_code.push(Token {
+                type_: TokenType::EQ,
+                val_: Option::None,
+            });
+            count += 1;
+        } else if code_chars[count] == '>' && count + 1 < code_len && code_chars[count + 1] == '=' {
+            count += 2;
+            lexed_code.push(Token {
+                type_: TokenType::GREATERTHANEQUALTO,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == '<' && count + 1 < code_len && code_chars[count + 1] == '=' {
+            count += 2;
+            lexed_code.push(Token {
+                type_: TokenType::LESSTHANEQUALTO,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == '!' && count + 1 < code_len && code_chars[count + 1] == '=' {
+            count += 2;
+            lexed_code.push(Token {
+                type_: TokenType::NOTEQUALTO,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == '>' {
+            count += 1;
+            lexed_code.push(Token {
+                type_: TokenType::GREATERTHAN,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == '<' {
+            count += 1;
+            lexed_code.push(Token {
+                type_: TokenType::LESSTHAN,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == 'l'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'e'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 't'
+            && count + 3 < code_len
+            && !code_chars[count + 3].is_alphanumeric()
+        {
+            count += 4;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Option::Some("let".to_owned()),
+            })
+        } else if code_chars[count] == 't'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'r'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'u'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'e'
+            && count + 4 < code_len
+            && !code_chars[count + 4].is_alphanumeric()
+        {
+            count += 4;
+            lexed_code.push(Token {
+                type_: TokenType::BOOL,
+                val_: Option::Some("true".to_owned()),
+            })
+        } else if code_chars[count] == 'f'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'a'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'l'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 's'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'e'
+            && count + 5 < code_len
+            && !code_chars[count + 5].is_alphanumeric()
+        {
+            count += 5;
+            lexed_code.push(Token {
+                type_: TokenType::BOOL,
+                val_: Option::Some("false".to_owned()),
+            })
+        } else if code_chars[count] == ';' || code_chars[count] == '\n' {
+            lexed_code.push(Token {
+                type_: TokenType::NL,
+                val_: Option::None,
+            });
+            count += 1;
+        } else if code_chars[count] == 'i'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'f'
+            && count + 2 < code_len
+            && !code_chars[count + 2].is_alphanumeric()
+        {
+            count += 2;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Option::Some("IF".to_string()),
+            })
+        } else if code_chars[count] == 'e'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'l'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 's'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'e'
+            && count + 4 < code_len
+            && !code_chars[count + 4].is_alphanumeric()
+        {
+            count += 4;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Option::Some("ELSE".to_string()),
+            })
+        } else if code_chars[count] == 'l'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'a'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'd'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'd'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'e'
+            && count + 5 < code_len
+            && code_chars[count + 5] == 'r'
+            && count + 4 < code_len
+            && !code_chars[count + 6].is_alphanumeric()
+        {
+            count += 6;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("LADDER".to_string()),
+            })
+        } else if code_chars[count].is_ascii_alphabetic() {
+            let mut id_string = String::from("");
+
+            while count < code_len
+                && (code_chars[count].is_ascii_alphabetic() || code_chars[count] == '_')
+            {
+                id_string += code_chars[count].to_string().as_ref();
+                count += 1;
+            }
+            if id_string.is_empty() {
+                println!("IT is supposed to be IMPOSSIBLE!");
+            }
+
+            lexed_code.push(Token {
+                type_: TokenType::IDENITFIER,
+                val_: Option::Some(id_string),
+            })
+        } else {
+            println!(
+                "Error: Invalid Token: {} index: {}",
+                code_chars[count], count
+            );
+            exit(1);
+        }
+    }
+
+    lexed_code
+}
+
+// ##########
+//   NODES
+// ##########
+
+#[derive(Debug, Clone)]
+enum ASTNode {
+    Boolean(BoolNode),
+    Number(NumberNode),
+    BinaryOp(BinOpNode),
+    UnaryOp(UnaryOpNode),
+    VariableDeclareation(VariableDeclareationNode),
+    Identifier_(Identifier),
+    Comprasion(CompOpNode),
+    String(StringNode),
+    If(IfNode),
+    Ladder(LadderNode),
+}
+
+#[derive(Debug, Clone)]
+struct StringNode {
+    value: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct BoolNode {
+    token: Token,
+}
+
+#[derive(Clone, Debug)]
+struct NumberNode {
+    token: Token,
+}
+impl fmt::Display for NumberNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "Type: 'NumberNode' Number: '{}'", self.token)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct BinOpNode {
+    left_node: Box<ASTNode>,
+    op: TokenType,
+    right_node: Box<ASTNode>,
+}
+impl fmt::Display for BinOpNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(
+            f,
+            "left_node: {:?} operator: {:?} right_node: {:?} ",
+            self.left_node, self.op, self.right_node
+        )?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+struct UnaryOpNode {
+    operand: Box<ASTNode>,
+    op: TokenType,
+}
+impl fmt::Display for UnaryOpNode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "Op: {:?}  Token: {:?}", self.op, self.operand)?;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+struct VariableDeclareationNode {
+    var_name: String,
+    value: Box<ASTNode>,
+}
+
+#[derive(Debug, Clone)]
+struct Identifier {
+    name: String,
+}
+
+#[derive(Debug, Clone)]
+struct CompOpNode {
+    left: Box<ASTNode>,
+    op: TokenType,
+    right: Box<ASTNode>,
+}
+
+#[derive(Debug, Clone)]
+struct IfNode {
+    condition: Box<Option<ASTNode>>,
+    body: Vec<ASTNode>,
+    else_body: Option<Vec<ASTNode>>,
+}
+
+#[derive(Debug, Clone)]
+struct LadderNode {
+    ladder_list: Vec<(ASTNode, Vec<ASTNode>)>,
+}
+
+// ###########
+//   PARSER
+// ###########
+struct Parser {
+    tokens: Vec<Token>,
+    index: usize,
+    current_token: Option<Token>,
+}
+
+impl Parser {
+    fn parse(&mut self) -> Vec<ASTNode> {
+        let mut statements: Vec<ASTNode> = vec![];
+
+        while self.index < self.tokens.len() {
+            let node = self.statement();
+            statements.push(node.unwrap());
+
+            if self.current_token.is_none() {
+                return statements;
+            }
+
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
+        }
+        statements
+    }
+
+    fn advance(&mut self) -> Option<Token> {
+        self.index += 1;
+
+        if self.index < self.tokens.len() {
+            self.current_token = Some(self.tokens[self.index].clone());
+            return self.current_token.clone();
+        }
+        self.current_token = Option::None;
+        return self.current_token.clone();
+    }
+
+    fn factor(&mut self) -> Option<ASTNode> {
+        let token = self.current_token.as_ref().unwrap().clone();
+
+        // Handles Numerical factors
+        match token.type_ {
+            TokenType::PLUS | TokenType::MINUS => {
+                let op = token.type_.clone();
+                self.advance();
+                let operand = self.factor();
+                return Option::Some(ASTNode::UnaryOp(UnaryOpNode {
+                    operand: Box::new(operand.unwrap()),
+                    op,
+                }));
+            }
+
+            TokenType::INT | TokenType::FLOAT => {
+                self.advance();
+                return Option::Some(ASTNode::Number(NumberNode { token: token }));
+            }
+
+            TokenType::BOOL => {
+                self.advance();
+                Option::Some(ASTNode::Boolean(BoolNode { token: token }))
+            }
+
+            TokenType::IDENITFIER => {
+                self.advance();
+                Option::Some(ASTNode::Identifier_(Identifier {
+                    name: token.val_.unwrap(),
+                }))
+            }
+
+            TokenType::STRING => {
+                self.advance();
+                Option::Some(ASTNode::String(StringNode { value: token.val_ }))
+            }
+
+            TokenType::LPAREN => {
+                self.advance();
+                let exp = self.expression();
+
+                if self.current_token.is_some()
+                    && self.current_token.as_ref().unwrap().type_ == TokenType::RPAREN
+                {
+                    self.advance();
+                    if exp.is_some() {
+                        return exp;
+                    } else {
+                        println!("Error: expression is NONE");
+                        exit(1);
+                    }
+                }
+                println!("Error: cannot find Right parenthesis");
+                exit(1);
+            }
+            _ => {
+                println!("Factor: Error: Unkown token type: {}", token);
+                exit(1);
+            }
+        }
+    }
+
+    fn term(&mut self) -> Option<ASTNode> {
+        let left = self.factor();
+
+        let mut trm: BinOpNode;
+
+        if self.current_token.as_ref().is_some()
+            && matches!(
+                self.current_token.as_ref().unwrap().type_,
+                TokenType::DIV | TokenType::MUL
+            )
+        {
+            let op_token = self.current_token.clone();
+            self.advance();
+            let right = self.factor();
+
+            trm = BinOpNode {
+                left_node: Box::new(left.unwrap()),
+                right_node: Box::new(right.unwrap()),
+                op: op_token.unwrap().type_,
+            };
+
+            while self.current_token.as_ref().is_some()
+                && matches!(
+                    self.current_token.as_ref().unwrap().type_,
+                    TokenType::MUL | TokenType::DIV
+                )
+            {
+                let left_node = trm.clone();
+                let op = self.current_token.as_ref().unwrap().clone();
+                self.advance();
+                let right_node = self.factor();
+
+                trm = BinOpNode {
+                    left_node: Box::new(ASTNode::BinaryOp(left_node)),
+                    op: op.type_,
+                    right_node: Box::new(right_node.unwrap()),
+                };
+            }
+
+            return Option::Some(ASTNode::BinaryOp(trm));
+        }
+
+        if left.is_some() {
+            return Option::Some(left.unwrap());
+        }
+
+        Option::None
+    }
+
+    fn arithmetic(&mut self) -> Option<ASTNode> {
+        let mut left: Option<ASTNode> = self.term();
+        if left.is_none() {
+            left = Some(self.factor().unwrap());
+        }
+
+        let mut trm: BinOpNode;
+
+        if self.current_token.as_ref().is_some()
+            && matches!(
+                self.current_token.as_ref().unwrap().type_,
+                TokenType::PLUS | TokenType::MINUS
+            )
+        {
+            let op_token = self.current_token.clone();
+            self.advance();
+            let right = self.term();
+
+            trm = BinOpNode {
+                left_node: Box::new(left.unwrap()),
+                right_node: Box::new(right.unwrap()),
+                op: op_token.unwrap().type_,
+            };
+
+            while self.current_token.as_ref().is_some()
+                && matches!(
+                    self.current_token.as_ref().unwrap().type_,
+                    TokenType::MINUS | TokenType::PLUS
+                )
+            {
+                let left_node = trm.clone();
+                let op = self.current_token.as_ref().unwrap().clone();
+                self.advance();
+                let right_node = self.term();
+
+                trm = BinOpNode {
+                    left_node: Box::new(ASTNode::BinaryOp(left_node)),
+                    op: op.type_,
+                    right_node: Box::new(right_node.unwrap()),
+                };
+            }
+
+            return Option::Some(ASTNode::BinaryOp(trm));
+        }
+
+        if left.is_some() {
+            return Option::Some(left.unwrap());
+        }
+        Option::None
+    }
+
+    fn comprasion(&mut self) -> Option<ASTNode> {
+        let mut left: Option<ASTNode> = self.arithmetic();
+        if left.is_none() {
+            left = Some(self.factor().unwrap());
+        }
+        let mut trm: CompOpNode;
+
+        if self.current_token.as_ref().is_some()
+            && matches!(
+                self.current_token.as_ref().unwrap().type_,
+                TokenType::EQUALTO
+                    | TokenType::GREATERTHAN
+                    | TokenType::NOTEQUALTO
+                    | TokenType::LESSTHAN
+                    | TokenType::GREATERTHANEQUALTO
+                    | TokenType::LESSTHANEQUALTO
+            )
+        {
+            let op_token = self.current_token.clone();
+            self.advance();
+            let right = self.arithmetic();
+
+            trm = CompOpNode {
+                left: Box::new(left.unwrap()),
+                right: Box::new(right.unwrap()),
+                op: op_token.unwrap().type_,
+            };
+
+            while self.current_token.as_ref().is_some()
+                && matches!(
+                    self.current_token.as_ref().unwrap().type_,
+                    TokenType::EQUALTO
+                        | TokenType::GREATERTHAN
+                        | TokenType::NOTEQUALTO
+                        | TokenType::LESSTHAN
+                        | TokenType::GREATERTHANEQUALTO
+                        | TokenType::LESSTHANEQUALTO
+                )
+            {
+                let left_node = trm.clone();
+                let op = self.current_token.as_ref().unwrap().clone();
+                self.advance();
+                let right_node = self.arithmetic();
+
+                trm = CompOpNode {
+                    left: Box::new(ASTNode::Comprasion(left_node)),
+                    op: op.type_,
+                    right: Box::new(right_node.unwrap()),
+                };
+            }
+
+            return Option::Some(ASTNode::Comprasion(trm));
+        }
+
+        if left.is_some() {
+            return Option::Some(left.unwrap());
+        }
+        Option::None
+    }
+
+    fn expression(&mut self) -> Option<ASTNode> {
+        if self.current_token.is_none() {
+            println!("Error: no tokens found");
+            exit(1);
+        }
+
+        // Process variables
+        if self.current_token.as_ref().unwrap().type_ == TokenType::KEYWORD
+            && self.current_token.as_ref().unwrap().val_ == Option::Some("let".to_owned())
+        {
+            self.advance();
+            if self.current_token.as_ref().unwrap().type_ != TokenType::IDENITFIER {
+                println!("Syntax Error: expected an IDENITFIER.");
+                exit(1);
+            }
+            let var_name = self.current_token.clone().unwrap().val_.unwrap();
+            self.advance();
+
+            if self.current_token.as_ref().unwrap().type_ != TokenType::EQ {
+                println!("Syntax Error: expected '=' ");
+            }
+            self.advance();
+
+            let var_value = self.comprasion();
+
+            if var_value.is_none() {
+                println!("Syntax Error: expected an expression.");
+            }
+
+            return Option::Some(ASTNode::VariableDeclareation(VariableDeclareationNode {
+                var_name: var_name,
+                value: Box::new(var_value.unwrap()),
+            }));
+        } else {
+            return self.comprasion();
+        }
+    }
+
+    fn statement(&mut self) -> Option<ASTNode> {
+        if self.current_token.is_none() {
+            return self.expression();
+        }
+
+        let current_token = self.current_token.clone().unwrap();
+
+        // Process if/if-else statements
+        if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
+            && current_token.val_ == Option::Some("IF".to_string())
+        {
+            self.advance();
+            while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                self.advance();
+            }
+            let condition = self.expression();
+
+            let mut else_body: Vec<ASTNode> = vec![];
+
+            let mut if_body: Vec<ASTNode> = vec![];
+
+            if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
+                while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                    self.advance();
+                }
+                if_body.push(match self.statement() {
+                    Option::Some(s) => s,
+                    Option::None => panic!("Error: No body provided for if statement."),
+                });
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+                if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
+                    && self.current_token.clone().unwrap().val_ == Some("ELSE".to_string())
+                {
+                    self.advance();
+                    if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
+                        self.advance();
+
+                        while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                            self.advance();
+                        }
+
+                        else_body.push(self.statement().unwrap());
+                    }
+
+                    if !else_body.is_empty() {
+                        return Some(ASTNode::If(IfNode {
+                            condition: Box::new(condition),
+                            body: if_body,
+                            else_body: Some(else_body),
+                        }));
+                    }
+                }
+                return Some(ASTNode::If(IfNode {
+                    condition: Box::new(condition),
+                    body: if_body,
+                    else_body: Option::None,
+                }));
+            }
+            self.advance();
+
+            while self.current_token.clone().unwrap().type_ != TokenType::RCURLPAREN {
+                while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                    self.advance();
+                }
+                if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN {
+                    break;
+                }
+                if_body.push(match self.statement() {
+                    Option::Some(s) => s,
+                    Option::None => break,
+                });
+                self.advance();
+            }
+            self.advance();
+            if self.current_token.as_ref().is_some_and(|t|t.type_ == TokenType::KEYWORD)
+                && self.current_token.as_ref().is_some_and(|t|t.val_ == Some("ELSE".to_string()))
+            {
+                self.advance();
+                if self.current_token.clone().unwrap().type_ == TokenType::LCURLPAREN {
+                    self.advance();
+                    while self.current_token.clone().unwrap().type_ != TokenType::RCURLPAREN {
+                        while self.current_token.clone().unwrap().type_ == TokenType::NL {
+                            self.advance();
+                        }
+                        else_body.push(self.statement().unwrap());
+                        self.advance();
+                    }
+                    self.advance();
+                }
+
+                if !else_body.is_empty() {
+                    return Some(ASTNode::If(IfNode {
+                        condition: Box::new(condition),
+                        body: if_body,
+                        else_body: Some(else_body),
+                    }));
+                }
+            }
+
+            self.advance();
+            return Option::Some(ASTNode::If(IfNode {
+                condition: Box::new(condition),
+                body: if_body,
+                else_body: Option::None,
+            }));
+        } else if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD // ladder statement
+            && current_token.val_ == Option::Some("LADDER".to_string())
+        {
+            self.advance();
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
+            if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
+                panic!("Statement: Error: expected left curly bracket.");
+            }
+            self.advance();
+
+            let mut ladder_list: Vec<(ASTNode, Vec<ASTNode>)> = vec![];
+
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
+
+            loop {
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::RCURLPAREN)
+                {
+                    break;
+                }
+
+                let condition = self.expression()?;
+
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
+                {
+                    panic!("Statement: Error: epected left curly bracket.")
+                }
+                self.advance();
+
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+
+                let mut nodes: Vec<ASTNode> = vec![];
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ != TokenType::RCURLPAREN)
+                {
+                    let node = self.statement()?;
+                    nodes.push(node);
+                    while self
+                        .current_token
+                        .as_ref()
+                        .is_some_and(|t| t.type_ == TokenType::NL)
+                    {
+                        self.advance();
+                    }
+                }
+
+                ladder_list.push((condition, nodes));
+                self.advance();
+            }
+
+            self.advance();
+            return Some(ASTNode::Ladder(LadderNode {
+                ladder_list: ladder_list,
+            }));
+        }
+        self.expression()
+    }
+}
+
+// ############
+// Interpreter
+// ############
+struct Interpreter {
+    var_list: HashMap<String, DTypes>,
+}
+
+#[derive(Debug, Clone)]
+enum DTypes {
+    float(f64),
+    str(String),
+    boolean(bool),
+}
+
+fn to_bool(s: String) -> bool {
+    if s == "true" {
+        return true;
+    } else if s == "false" {
+        return false;
+    } else {
+        panic!("to_bool: Error: expected \"true\" or \"false\".")
+    }
+}
+
+impl Interpreter {
+    fn visit(&mut self, node: ASTNode) -> DTypes {
+        match node {
+            ASTNode::Boolean(b_node) => {
+                return DTypes::boolean(match b_node.token.val_ {
+                    Some(s) => to_bool(s),
+                    _ => panic!("Interpreter: Error: Expected true/false got None"),
+                });
+            }
+            ASTNode::Number(number) => {
+                let num_str = number.token.val_.unwrap();
+                let num: f64 = num_str.parse().unwrap();
+                return DTypes::float(num);
+            }
+            ASTNode::UnaryOp(u_node) => {
+                let op = u_node.op;
+                if op == TokenType::PLUS {
+                    let mut value = Self::visit(self, *u_node.operand);
+
+                    match value {
+                        DTypes::float(f) => return DTypes::float(f * 1.0),
+                        _ => {
+                            return DTypes::str(
+                                "Error: cannot use '+' on an alone string/bool".to_owned(),
+                            );
+                        }
+                    };
+                } else if op == TokenType::MINUS {
+                    let mut value = Self::visit(self, *u_node.operand);
+
+                    match value {
+                        DTypes::float(f) => return DTypes::float(f * -1.0),
+                        _ => {
+                            return DTypes::str(
+                                "Error: cannot use '-' on an alone string/bool".to_owned(),
+                            );
+                        }
+                    };
+                } else {
+                    println!("Error: Unkown operator used in unary operation");
+                    exit(1);
+                }
+            }
+            ASTNode::BinaryOp(b_node) => {
+                let op = b_node.op;
+                let left = self.visit(*b_node.left_node);
+                let right = self.visit(*b_node.right_node);
+
+                match (left, right) {
+                    (DTypes::float(l), DTypes::float(r)) => match op {
+                        TokenType::PLUS => DTypes::float(l + r),
+                        TokenType::MINUS => DTypes::float(l - r),
+                        TokenType::MUL => DTypes::float(l * r),
+                        TokenType::DIV => DTypes::float(l / r),
+                        _ => {
+                            panic!("Unknown operator in binary operation");
+                        }
+                    },
+                    (DTypes::str(l), DTypes::float(r)) => match op {
+                        TokenType::PLUS => DTypes::str(l + &r.to_string()),
+                        _ => {
+                            panic!("Error: cannot use operator here");
+                        }
+                    },
+                    (DTypes::float(l), DTypes::str(r)) => match op {
+                        TokenType::PLUS => DTypes::str(l.to_string() + &r),
+                        _ => {
+                            panic!("Error: cannot use operator here");
+                        }
+                    },
+                    (DTypes::str(l), DTypes::str(r)) => match op {
+                        TokenType::PLUS => DTypes::str(l + &r),
+                        _ => {
+                            panic!("Error: cannot use operator here");
+                        }
+                    },
+                    _ => {
+                        DTypes::str("Error: cannot perform arithmetic on thease values".to_owned())
+                    }
+                }
+            }
+            ASTNode::Comprasion(b_node) => {
+                let op = b_node.op;
+                let left = self.visit(*b_node.left);
+                let right = self.visit(*b_node.right);
+
+                match (left, right) {
+                    (DTypes::float(l), DTypes::float(r)) => match op {
+                        TokenType::EQUALTO => {
+                            if l == r {
+                                return DTypes::boolean(true);
+                            }
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::NOTEQUALTO => {
+                            if l != r {
+                                return DTypes::boolean(true);
+                            }
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::LESSTHAN => {
+                            if l < r {
+                                return DTypes::boolean(true);
+                            }
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::GREATERTHAN => {
+                            if l > r {
+                                return DTypes::boolean(true);
+                            }
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::LESSTHANEQUALTO => {
+                            if l <= r {
+                                return DTypes::boolean(true);
+                            }
+                            return DTypes::boolean(false);
+                        }
+                        TokenType::GREATERTHANEQUALTO => {
+                            if l >= r {
+                                return DTypes::boolean(true);
+                            }
+                            return DTypes::boolean(false);
+                        }
+                        _ => panic!("Error: unkown Op."),
+                    },
+                    _ => panic!("Error: mismatched Dtypes"),
+                }
+
+                todo!();
+            }
+            ASTNode::VariableDeclareation(v_node) => {
+                let node = *v_node.value;
+                let value = self.visit(node);
+
+                self.var_list
+                    .insert(v_node.var_name.to_string(), value.clone());
+
+                value
+            }
+            ASTNode::Identifier_(id_node) => {
+                let var_name = id_node.name;
+                let result = self
+                    .var_list
+                    .get(&var_name)
+                    .expect(&format!("Error: Variable not found: {}", var_name));
+
+                result.clone()
+            }
+            ASTNode::String(str_node) => {
+                if str_node.value == Option::None {
+                    return DTypes::str(String::from(""));
+                }
+                DTypes::str(str_node.value.unwrap())
+            }
+            ASTNode::If(if_node) => {
+                let mut condition = self.visit(if_node.condition.unwrap());
+
+                match condition {
+                    DTypes::boolean(b) => {
+                        if b == true {
+                            for node in if_node.body {
+                                match self.visit(node) {
+                                    DTypes::boolean(b) => println!("{}", b),
+                                    DTypes::str(s) => println!("{}", s),
+                                    DTypes::float(f) => println!("{}", f),
+                                    _ => panic!("Interpreter: Error: encountred unkown node."),
+                                }
+                            }
+                        } else if let Some(nodes) = if_node.else_body {
+                            for node in nodes {
+                                match self.visit(node) {
+                                    DTypes::boolean(b) => println!("{}", b),
+                                    DTypes::str(s) => println!("{}", s),
+                                    DTypes::float(f) => println!("{}", f),
+                                    _ => panic!("Interpreter: Error: encountred unkown node."),
+                                }
+                            }
+                        }
+
+                        return DTypes::str("".to_string());
+                    }
+                    _ => panic!("Interpreter: Error: Expected a boolean as condition."),
+                }
+            }
+            ASTNode::Ladder(l_node) => {
+                let list = l_node.ladder_list;
+
+                for steps in list{
+                    let condition = self.visit(steps.0);
+                    let nodes = steps.1;
+                    match condition{
+                        DTypes::boolean(b) =>{
+                            if !b {
+                                return DTypes::str("".to_owned());
+                            }
+                            for node in nodes{
+                                match self.visit(node){
+                                    DTypes::boolean(b) => println!("{}",b),
+                                    DTypes::float(f) => println!("{}",f),
+                                    DTypes::str(s) => println!("{}",s),
+                                    _ => panic!("Interpreter: Error: unkown node.")
+                                }
+                            }
+                        }
+                        _ => panic!("Interpreter: Error: expected a bool as condition.")
+                    }
+                }
+
+                DTypes::str("".to_owned())
+            }
+            _ => {
+                println!("Interpreter: Error: Unkown node");
+                exit(1);
+            }
+        }
+    }
+}
+
+fn main() {
+    let content = fs::read_to_string("file.ayl");
+
+    let code = match content {
+        Ok(code) => code,
+        Err(err) => {
+            println!("Error reading file: {}", err);
+            return;
+        }
+    };
+
+    let lexed_code = lexer(&code);
+
+    if lexed_code.is_empty() {
+        return;
+    }
+    let current_token = Some(lexed_code[0].clone());
+
+    let mut parser = Parser {
+        tokens: lexed_code,
+        index: 0,
+        current_token: current_token,
+    };
+    let mut interpreter = Interpreter {
+        var_list: HashMap::new(),
+    };
+    let parsed_code_vec = parser.parse();
+
+    // println!("{:?}", parsed_code_vec);
+
+    for node in parsed_code_vec {
+        match interpreter.visit(node) {
+            DTypes::float(f) => println!("{}", f),
+            DTypes::str(s) => println!("{}", s),
+            DTypes::boolean(b) => println!("{}", b),
+        }
+    }
+}

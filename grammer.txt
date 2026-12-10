@@ -1,0 +1,23 @@
+Startement: (1)KEYWORD->'IF' Expression LCURLPAREN (STATEMENT NL)* RPAPREN KEYWORD KEYWORD-> 'ELSE' RPAPREN (STATEMENT NL)* LCURLPAREN
+          : (2)KEYWORD->'IF' Expression Expression KEYWORD->'ELSE' Expression
+          : (1/2) they can be mixed 
+          : Expression
+
+Expression: KEYWORD->'let' IDENITFIER EQ Expression
+          : Comprasion
+
+Comprasion: Arthmatic (Comprasion_op Arthmatic )* 
+
+Arthmatic: Term ((PLUS|MINUS) Term)*
+
+Term: Factor ((MUL|DIV) Factor)*
+
+Factor: string
+      : true | false
+      : IDENITFIER
+      : INT|FLOAT
+      : PLUS|MINUS Factor
+      : LPAREN Expression RPAPREN
+      : +Factor
+      : -Factor
+      

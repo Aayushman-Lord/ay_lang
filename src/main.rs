@@ -1,5 +1,6 @@
 use core::{fmt, panic};
 use std::collections::HashMap;
+use std::env;
 use std::{fs, process::exit, vec};
 
 //  Token Vector Display trait
@@ -256,6 +257,45 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::LESSTHAN,
                 val_: Option::None,
             });
+        } else if code_chars[count] == 'd'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'e'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'f'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'a'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'u'
+            && count + 5 < code_len
+            && code_chars[count + 5] == 'l'
+            && count + 6 < code_len
+            && code_chars[count + 6] == 't'
+            && count + 7 < code_len
+            && !code_chars[count + 7].is_alphanumeric()
+        {
+            count += 7;
+
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("DEFAULT".to_owned()),
+            });
+        } else if code_chars[count] == 'b'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'r'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'e'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'a'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'k'
+            && count + 5 < code_len
+            && !code_chars[count + 5].is_alphanumeric()
+        {
+            count += 5;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("BREAK".to_owned()),
+            });
         } else if code_chars[count] == 'l'
             && count + 1 < code_len
             && code_chars[count + 1] == 'e'
@@ -333,6 +373,23 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("ELSE".to_string()),
             })
+        } else if code_chars[count] == 'w'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'h'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'i'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'l'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'e'
+            && count + 5 < code_len
+            && code_chars[count + 5].is_alphanumeric()
+        {
+            count += 5;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("WHILE".to_owned()),
+            });
         } else if code_chars[count] == 'l'
             && count + 1 < code_len
             && code_chars[count + 1] == 'a'
@@ -397,6 +454,7 @@ enum ASTNode {
     String(StringNode),
     If(IfNode),
     Ladder(LadderNode),
+    Keyword(SingleKeywordNode),
 }
 
 #[derive(Debug, Clone)]
@@ -476,6 +534,11 @@ struct IfNode {
 #[derive(Debug, Clone)]
 struct LadderNode {
     ladder_list: Vec<(ASTNode, Vec<ASTNode>)>,
+}
+
+#[derive(Debug, Clone)]
+struct SingleKeywordNode {
+    val_: String,
 }
 
 // ###########
@@ -749,6 +812,32 @@ impl Parser {
             exit(1);
         }
 
+        // process break
+        if self
+            .current_token
+            .as_ref()
+            .is_some_and(|t| t.type_ == TokenType::KEYWORD)
+            && self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.val_ == Some("BREAK".to_owned()))
+        {
+            self.advance();
+            return Some(ASTNode::Keyword(SingleKeywordNode {
+                val_: "BREAK".to_owned(),
+            }));
+        }
+
+        // process default
+        if self.current_token.as_ref().unwrap().type_ == TokenType::KEYWORD
+            && self.current_token.as_ref().unwrap().val_ == Option::Some("DEFAULT".to_owned())
+        {
+            self.advance();
+            return Some(ASTNode::Keyword(SingleKeywordNode {
+                val_: "DEFAULT".to_owned(),
+            }));
+        }
+
         // Process variables
         if self.current_token.as_ref().unwrap().type_ == TokenType::KEYWORD
             && self.current_token.as_ref().unwrap().val_ == Option::Some("let".to_owned())
@@ -861,8 +950,14 @@ impl Parser {
                 self.advance();
             }
             self.advance();
-            if self.current_token.as_ref().is_some_and(|t|t.type_ == TokenType::KEYWORD)
-                && self.current_token.as_ref().is_some_and(|t|t.val_ == Some("ELSE".to_string()))
+            if self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::KEYWORD)
+                && self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.val_ == Some("ELSE".to_string()))
             {
                 self.advance();
                 if self.current_token.clone().unwrap().type_ == TokenType::LCURLPAREN {
@@ -986,6 +1081,7 @@ impl Parser {
                 ladder_list: ladder_list,
             }));
         }
+
         self.expression()
     }
 }
@@ -1002,6 +1098,7 @@ enum DTypes {
     float(f64),
     str(String),
     boolean(bool),
+    keyword(String)
 }
 
 fn to_bool(s: String) -> bool {
@@ -1199,34 +1296,62 @@ impl Interpreter {
                     _ => panic!("Interpreter: Error: Expected a boolean as condition."),
                 }
             }
+            ASTNode::Keyword(k_node) => {
+                return DTypes::keyword(k_node.val_);
+            }
             ASTNode::Ladder(l_node) => {
                 let list = l_node.ladder_list;
 
-                for steps in list{
-                    let condition = self.visit(steps.0);
+                for steps in list {
+                    let condition = self.visit(steps.0.clone());
                     let nodes = steps.1;
-                    match condition{
-                        DTypes::boolean(b) =>{
-                            if !b {
-                                return DTypes::str("".to_owned());
-                            }
-                            for node in nodes{
-                                match self.visit(node){
-                                    DTypes::boolean(b) => println!("{}",b),
-                                    DTypes::float(f) => println!("{}",f),
-                                    DTypes::str(s) => println!("{}",s),
-                                    _ => panic!("Interpreter: Error: unkown node.")
+
+                    match condition {
+                        DTypes::boolean(b) => {
+                            if b {
+                                for node in nodes {
+                                    match node.clone() {
+                                        ASTNode::Keyword(k) => {
+                                            if k.val_ == "BREAK" {
+                                                break;
+                                            }
+                                        }
+                                        _ => print!(""),
+                                    }
+
+                                    match self.visit(node) {
+                                        DTypes::boolean(b) => println!("{}", b),
+                                        DTypes::float(f) => println!("{}", f),
+                                        DTypes::str(s) => println!("{}", s),
+                                        _ => panic!("Interpreter: Error: unkown node"),
+                                    }
                                 }
+                                break;
                             }
                         }
-                        _ => panic!("Interpreter: Error: expected a bool as condition.")
+                        DTypes::keyword(k) => {
+                            if k == "DEFAULT"{
+                                for node in nodes{
+                                    match self.visit(node) {
+                                        DTypes::boolean(b) => println!("{}", b),
+                                        DTypes::float(f) => println!("{}", f),
+                                        DTypes::str(s) => println!("{}", s),
+                                        _ => panic!("Interpreter: Error: unkown node"),
+                                    }
+                                }
+                            return DTypes::str("".to_owned());
+                            }else{
+                                panic!("Interpreter: Error: cannot use keyword as a condition.")
+                            }
+                        }
+                        _ => panic!("Interpreter: Error: expected a bool as condition."),
                     }
                 }
 
                 DTypes::str("".to_owned())
             }
             _ => {
-                println!("Interpreter: Error: Unkown node");
+                println!("Interpreter: Error: Unkown node: {:?}", node);
                 exit(1);
             }
         }
@@ -1234,6 +1359,8 @@ impl Interpreter {
 }
 
 fn main() {
+    // let args: Vec<String> = env::args().collect();
+    // let program_name = args[1].clone();
     let content = fs::read_to_string("file.ayl");
 
     let code = match content {
@@ -1268,6 +1395,7 @@ fn main() {
             DTypes::float(f) => println!("{}", f),
             DTypes::str(s) => println!("{}", s),
             DTypes::boolean(b) => println!("{}", b),
+            _ => panic!("Error: cannot print ts.")
         }
     }
 }

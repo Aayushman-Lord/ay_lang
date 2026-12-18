@@ -1,4 +1,5 @@
 use core::{fmt, panic};
+use std::any::Any;
 use std::collections::HashMap;
 use std::env;
 use std::{fs, process::exit, vec};
@@ -401,7 +402,7 @@ fn lexer(code: &str) -> Vec<Token> {
             && code_chars[count + 4] == 'e'
             && count + 5 < code_len
             && code_chars[count + 5] == 'r'
-            && count + 4 < code_len
+            && count + 6 < code_len
             && !code_chars[count + 6].is_alphanumeric()
         {
             count += 6;
@@ -409,6 +410,46 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::KEYWORD,
                 val_: Some("LADDER".to_string()),
             })
+        } else if code_chars[count] == 'w'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'h'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'i'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'l'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'e'
+            && count + 5 < code_len
+            && !code_chars[count + 5].is_alphanumeric()
+        {
+            count += 5;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("WHILE".to_owned()),
+            });
+        } else if code_chars[count] == 'c'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'o'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 'n'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 't'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'i'
+            && count + 5 < code_len
+            && code_chars[count + 5] == 'n'
+            && count + 6 < code_len
+            && code_chars[count + 6] == 'u'
+            && count + 7 < code_len
+            && code_chars[count + 7] == 'e'
+            && count + 8 < code_len
+            && !code_chars[count + 8].is_alphanumeric()
+        {
+            count += 8;
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("CONTINUE".to_owned()),
+            });
         } else if code_chars[count].is_ascii_alphabetic() {
             let mut id_string = String::from("");
 
@@ -455,6 +496,7 @@ enum ASTNode {
     If(IfNode),
     Ladder(LadderNode),
     Keyword(SingleKeywordNode),
+    While(WhileNode),
 }
 
 #[derive(Debug, Clone)]
@@ -539,6 +581,12 @@ struct LadderNode {
 #[derive(Debug, Clone)]
 struct SingleKeywordNode {
     val_: String,
+}
+
+#[derive(Debug, Clone)]
+struct WhileNode {
+    conditon: Box<ASTNode>,
+    body: Option<Vec<ASTNode>>,
 }
 
 // ###########
@@ -812,6 +860,22 @@ impl Parser {
             exit(1);
         }
 
+        // process continue
+        if self
+            .current_token
+            .as_ref()
+            .is_some_and(|t| t.type_ == TokenType::KEYWORD)
+            && self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.val_ == Some("CONTINUE".to_owned()))
+        {
+            self.advance();
+            return Some(ASTNode::Keyword(SingleKeywordNode {
+                val_: "CONTINUE".to_owned(),
+            }));
+        }
+
         // process break
         if self
             .current_token
@@ -878,7 +942,10 @@ impl Parser {
         let current_token = self.current_token.clone().unwrap();
 
         // Process if/if-else statements
-        if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD
+        if self
+            .current_token
+            .as_ref()
+            .is_some_and(|t| t.type_ == TokenType::KEYWORD)
             && current_token.val_ == Option::Some("IF".to_string())
         {
             self.advance();
@@ -987,7 +1054,7 @@ impl Parser {
                 body: if_body,
                 else_body: Option::None,
             }));
-        } else if self.current_token.clone().unwrap().type_ == TokenType::KEYWORD // ladder statement
+        } else if self.current_token.as_ref().is_some_and(|t|t.type_ == TokenType::KEYWORD) // ladder statement
             && current_token.val_ == Option::Some("LADDER".to_string())
         {
             self.advance();
@@ -1080,8 +1147,73 @@ impl Parser {
             return Some(ASTNode::Ladder(LadderNode {
                 ladder_list: ladder_list,
             }));
-        }
+        } else if self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::KEYWORD) // ladder statement
+            && current_token.val_ == Option::Some("WHILE".to_string())
+        {
+            self.advance();
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
+            let condition = self.expression()?;
+            let mut body: Vec<ASTNode> = vec![];
+            if self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
+            {
+                body.push(self.statement()?);
+                return Some(ASTNode::While(WhileNode {
+                    conditon: Box::new(condition),
+                    body: Some(body),
+                }));
+            }
+            self.advance();
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                self.advance();
+            }
 
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ != TokenType::RCURLPAREN)
+            {
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::RCURLPAREN)
+                {
+                    break;
+                }
+                body.push(self.statement()?);
+            }
+            self.advance();
+
+            if body.is_empty() {
+                return Some(ASTNode::While(WhileNode {
+                    conditon: Box::new(condition),
+                    body: None,
+                }));
+            }
+            return Some(ASTNode::While(WhileNode {
+                conditon: Box::new(condition),
+                body: Some(body),
+            }));
+        }
         self.expression()
     }
 }
@@ -1098,7 +1230,7 @@ enum DTypes {
     float(f64),
     str(String),
     boolean(bool),
-    keyword(String)
+    keyword(String),
 }
 
 fn to_bool(s: String) -> bool {
@@ -1330,8 +1462,8 @@ impl Interpreter {
                             }
                         }
                         DTypes::keyword(k) => {
-                            if k == "DEFAULT"{
-                                for node in nodes{
+                            if k == "DEFAULT" {
+                                for node in nodes {
                                     match self.visit(node) {
                                         DTypes::boolean(b) => println!("{}", b),
                                         DTypes::float(f) => println!("{}", f),
@@ -1339,8 +1471,8 @@ impl Interpreter {
                                         _ => panic!("Interpreter: Error: unkown node"),
                                     }
                                 }
-                            return DTypes::str("".to_owned());
-                            }else{
+                                return DTypes::str("".to_owned());
+                            } else {
                                 panic!("Interpreter: Error: cannot use keyword as a condition.")
                             }
                         }
@@ -1348,6 +1480,49 @@ impl Interpreter {
                     }
                 }
 
+                DTypes::str("".to_owned())
+            }
+            ASTNode::While(w_node) => {
+                if w_node.body.is_none() {
+                    return DTypes::str("".to_owned());
+                }
+
+                let nodes = w_node.body.unwrap();
+                loop {
+                    let condition = self.visit(*w_node.conditon.clone());
+                    match condition {
+                        DTypes::boolean(b) => {
+                            if !b {
+                                break;
+                            }
+                            let mut continue_ = false;
+                            for node in &nodes {
+                                match self.visit(node.to_owned()) {
+                                    DTypes::boolean(b) => println!("{}", b),
+                                    DTypes::float(f) => println!("{}", f),
+                                    DTypes::str(s) => println!("{}", s),
+                                    DTypes::keyword(k) => {
+                                        if k == "BREAK".to_owned() {
+                                            break;
+                                        } else if k == "CONTINUE".to_owned() {
+                                            continue_ = true;
+                                            break;
+                                        }
+                                        panic!(
+                                            "Interpreter: Error: wtf am i supposed to do with '{:?}'",
+                                            k
+                                        )
+                                    }
+                                    _ => panic!("Interpreter: Error: unkown node"),
+                                }
+                            }
+                            if continue_ {
+                                continue;
+                            }
+                        }
+                        _ => panic!("Error: cannot use '{:?}' as a condition", condition),
+                    }
+                }
                 DTypes::str("".to_owned())
             }
             _ => {
@@ -1395,7 +1570,7 @@ fn main() {
             DTypes::float(f) => println!("{}", f),
             DTypes::str(s) => println!("{}", s),
             DTypes::boolean(b) => println!("{}", b),
-            _ => panic!("Error: cannot print ts.")
+            _ => panic!("Error: cannot print ts."),
         }
     }
 }

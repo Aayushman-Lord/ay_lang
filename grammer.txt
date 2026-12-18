@@ -1,4 +1,5 @@
-Startement: (1)KEYWORD->'IF' Expression LCURLPAREN (STATEMENT NL)* RPAPREN KEYWORD KEYWORD-> 'ELSE' RPAPREN (STATEMENT NL)* LCURLPAREN
+Startement: KEYWORD-> 'WHILE' Expression LCURLPAREN (STATEMENT NL)* RPAPREN 
+          : (1)KEYWORD->'IF' Expression LCURLPAREN (STATEMENT NL)* RPAPREN KEYWORD KEYWORD-> 'ELSE' RPAPREN (STATEMENT NL)* LCURLPAREN
           : (2)KEYWORD->'IF' Expression Expression KEYWORD->'ELSE' Expression
           : (1/2) they can be mixed 
           : Expression

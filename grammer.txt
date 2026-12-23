@@ -1,10 +1,12 @@
-Startement: KEYWORD-> 'WHILE' Expression LCURLPAREN (STATEMENT NL)* RPAPREN 
+Startement: KEYWORD-> 'FUNC' IDENITFIER LPAREN ARGS RPAPREN LCURLPAREN (STATEMENT NL)* RCURLPAREN
+          : KEYWORD-> 'WHILE' Expression LCURLPAREN (STATEMENT NL)* RPAPREN 
           : (1)KEYWORD->'IF' Expression LCURLPAREN (STATEMENT NL)* RPAPREN KEYWORD KEYWORD-> 'ELSE' RPAPREN (STATEMENT NL)* LCURLPAREN
           : (2)KEYWORD->'IF' Expression Expression KEYWORD->'ELSE' Expression
           : (1/2) they can be mixed 
           : Expression
 
-Expression: KEYWORD->'let' IDENITFIER EQ Expression
+Expression: IDENITFIER LPAREN ARGS RPAPREN
+          : KEYWORD->'let' IDENITFIER EQ Expression
           : Comprasion
           : Keywords
 

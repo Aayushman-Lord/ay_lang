@@ -1,3 +1,8 @@
-let name = "Aayushman"
+func loop(i){
+    while i < 10{
+        let i = i+1;
+        print(i);
+    }
+}
 
-print("Hello, " name);
+loop(0)

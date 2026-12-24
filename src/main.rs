@@ -2,8 +2,6 @@ use core::{fmt, panic};
 use std::collections::HashMap;
 use std::{fs, process::exit, vec};
 
-use crate::TokenType::{LCURLPAREN, RPAREN};
-
 //  Token Vector Display trait
 
 // struct TokenVector {
@@ -24,6 +22,7 @@ use crate::TokenType::{LCURLPAREN, RPAREN};
 // ################
 #[derive(Debug, PartialEq, Clone)]
 enum TokenType {
+    COMMA,
     KEYWORD, // if, else, ladder
     IDENITFIER,
     EQ,
@@ -256,6 +255,12 @@ fn lexer(code: &str) -> Vec<Token> {
             count += 1;
             lexed_code.push(Token {
                 type_: TokenType::LESSTHAN,
+                val_: Option::None,
+            });
+        } else if code_chars[count] == ',' {
+            count += 1;
+            lexed_code.push(Token {
+                type_: TokenType::COMMA,
                 val_: Option::None,
             });
         } else if code_chars[count] == 'd'
@@ -616,7 +621,7 @@ struct FuncNode {
 #[derive(Debug, Clone)]
 struct FuncCallNode {
     identifier: String,
-    args: Vec<String>
+    args: Vec<ASTNode>,
 }
 
 // ###########
@@ -959,27 +964,76 @@ impl Parser {
                 var_name: var_name,
                 value: Box::new(var_value.unwrap()),
             }));
-        } 
-    
+        }
+
         // Process func call
-        if self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::IDENITFIER)
-        && &self.tokens[self.index+1].type_ == &TokenType::LPAREN{
+        if self
+            .current_token
+            .as_ref()
+            .is_some_and(|t| t.type_ == TokenType::IDENITFIER)
+            && &self.tokens[self.index + 1].type_ == &TokenType::LPAREN
+        {
             let identifier = self.current_token.clone().unwrap().val_.unwrap();
             self.advance();
             self.advance();
-            let mut args: Vec<String> = vec![];
+            let mut args: Vec<ASTNode> = vec![];
 
-            while self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::IDENITFIER || t.type_ == TokenType::STRING){
-                args.push(self.current_token.as_ref().unwrap().val_.clone().unwrap().to_owned());
-                self.advance();
+            while self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ != TokenType::RPAREN)
+            {
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::RPAREN)
+                {
+                    break;
+                }
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+
+                let stuff = self.comprasion();
+                args.push(stuff.unwrap());
+
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::COMMA)
+                {
+                    self.advance();
+                    continue;
+                }
+
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::RPAREN)
+                {
+                    break;
+                }
+
+                panic!("Parser: Syntax Error: Expected a comma or rparen");
             }
-            
-            if self.current_token.as_ref().is_some_and(|t| t.type_ != TokenType::RPAREN){
+
+            if self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ != TokenType::RPAREN)
+            {
                 panic!("Parser: Expression: Error: expected right brakect.");
             }
             self.advance();
 
-            return Some(ASTNode::FuncCall(FuncCallNode { identifier: identifier, args: args }))
+            return Some(ASTNode::FuncCall(FuncCallNode {
+                identifier: identifier,
+                args: args,
+            }));
         }
 
         return self.comprasion();
@@ -1084,7 +1138,7 @@ impl Parser {
                         while self.current_token.clone().unwrap().type_ == TokenType::NL {
                             self.advance();
                         }
-                        if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN{
+                        if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN {
                             break;
                         }
                         else_body.push(self.statement().unwrap());
@@ -1335,7 +1389,11 @@ impl Parser {
                     {
                         self.advance();
                     }
-                    if self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::RCURLPAREN){
+                    if self
+                        .current_token
+                        .as_ref()
+                        .is_some_and(|t| t.type_ == TokenType::RCURLPAREN)
+                    {
                         break;
                     }
                     body.push(self.statement()?);
@@ -1367,21 +1425,25 @@ impl Parser {
                     args.push(identifier_arg);
                 }
 
-                if self.current_token
+                if self
+                    .current_token
                     .as_ref()
-                    .is_some_and(|t| t.type_ != RPAREN){
-                        panic!("Parser: Error: expected right bracket.");
+                    .is_some_and(|t| t.type_ != TokenType::RPAREN)
+                {
+                    panic!("Parser: Error: expected right bracket.");
                 }
                 self.advance();
 
-                if self.current_token
+                if self
+                    .current_token
                     .as_ref()
-                    .is_some_and(|t| t.type_ != LCURLPAREN){
-                        panic!("Parser: Error: expected right bracket.");
+                    .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
+                {
+                    panic!("Parser: Error: expected right bracket.");
                 }
                 self.advance();
 
-                let mut body:Vec<ASTNode> = vec![];
+                let mut body: Vec<ASTNode> = vec![];
 
                 while self
                     .current_token
@@ -1402,7 +1464,11 @@ impl Parser {
                     {
                         self.advance();
                     }
-                    if self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::RCURLPAREN){
+                    if self
+                        .current_token
+                        .as_ref()
+                        .is_some_and(|t| t.type_ == TokenType::RCURLPAREN)
+                    {
                         break;
                     }
                     body.push(self.statement()?);
@@ -1427,7 +1493,7 @@ impl Parser {
 // ############
 struct Interpreter {
     var_list: HashMap<String, DTypes>,
-    func_register: HashMap<String, (Vec<String>, Vec<ASTNode>)>
+    func_register: HashMap<String, (Vec<String>, Vec<ASTNode>)>,
 }
 
 #[derive(Debug, Clone)]
@@ -1646,7 +1712,7 @@ impl Interpreter {
                                         _ => print!(""),
                                     }
 
-                                    self.visit(node); 
+                                    self.visit(node);
                                 }
                                 break;
                             }
@@ -1703,56 +1769,69 @@ impl Interpreter {
                 let body = f_node.body;
                 let args = f_node.args;
 
-                self.func_register.insert(identifier, (args,body));
+                self.func_register.insert(identifier, (args, body));
 
                 DTypes::str("".to_owned())
             }
             ASTNode::FuncCall(fc_node) => {
-                if &fc_node.identifier == "print"{
-                    for arg in &fc_node.args{
-                        if self.var_list.contains_key(arg){
-                            match self.var_list.get(arg){
-                                None => print!("Error: variable '{}' does not exist.", arg),
-                                Some(s) => {
-                                    match s {
-                                        DTypes::str(s) => print!("{}",s),
-                                        DTypes::float(f) => print!("{}",f),
-                                        DTypes::boolean(b) => print!("{}",b),
-                                        _ => print!("Interpreter: Runtime Error: Unkown dtype '{:?}'.", s)
-                                    }
-                                }
-                            }
-                            continue;
+                if &fc_node.identifier == "print" {
+                    for arg in &fc_node.args {
+                        let arg_ = self.visit(arg.clone());
+                        match arg_ {
+                            DTypes::boolean(b) => print!("{}", b),
+                            DTypes::float(b) => print!("{}", b),
+                            DTypes::str(b) => print!("{}", b),
+                            _ => print!("{:#?}", arg_),
                         }
-                        print!("{}",arg);
                     }
                     println!();
                     return DTypes::str("".to_owned());
                 }
 
-                if !self.func_register.contains_key(&fc_node.identifier){
-                    panic!("Interpreter: Runtime Error: function '{}' not found", fc_node.identifier)
+                if !self.func_register.contains_key(&fc_node.identifier) {
+                    panic!(
+                        "Interpreter: Runtime Error: function '{}' not found",
+                        fc_node.identifier
+                    )
                 }
-                
-                let func = self.func_register.get(&fc_node.identifier).unwrap();
-                
-                if fc_node.args.is_empty(){
-                    for node in self.func_register.get(&fc_node.identifier).unwrap().clone().1{
-                        match self.visit(node.clone()){
+
+                let func = self.func_register.get(&fc_node.identifier).unwrap().clone();
+
+                if fc_node.args.is_empty() {
+                    for node in self
+                        .func_register
+                        .get(&fc_node.identifier)
+                        .unwrap()
+                        .clone()
+                        .1
+                    {
+                        match self.visit(node.clone()) {
                             DTypes::float(f) => println!("{}", f),
                             DTypes::str(s) => println!("{}", s),
                             DTypes::boolean(b) => println!("{}", b),
-                            _ => panic!("Interpreter: Runtime Error: unexpected node: {:?}", node)
+                            _ => panic!("Interpreter: Runtime Error: unexpected node: {:?}", node),
                         }
                     }
                     return DTypes::str("".to_owned());
                 }
 
                 if &fc_node.args.len() > &func.0.len() || &fc_node.args.len() < &func.0.len() {
-                    panic!("Interpreter: Runtime Error: function call missing args or has more args than expected.");
+                    panic!(
+                        "Interpreter: Runtime Error: function call missing args or has more args than expected."
+                    );
                 }
-                
-                todo!("Bruh arguments functions still not implemented"); // implement args
+
+                let args = func.0.clone();
+                let mut i: usize = 0;
+                for arg in args {
+                    let value = self.visit(fc_node.args[i].clone());
+                    self.var_list.insert(arg.clone(), value);
+                    i += 1;
+                }
+
+                for node in func.1{
+                    self.visit(node);
+                }
 
                 DTypes::str("".to_owned())
             }
@@ -1791,7 +1870,7 @@ fn main() {
     };
     let mut interpreter = Interpreter {
         var_list: HashMap::new(),
-        func_register: HashMap::new()
+        func_register: HashMap::new(),
     };
     let parsed_code_vec = parser.parse();
 

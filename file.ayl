@@ -1,8 +1,85 @@
-func loop(i){
-    while i < 10{
-        let i = i+1;
-        print(i);
+func sum_range(start limit) {
+    let total = 0;
+
+    while start <= limit {
+        let total = total + start;
+        let start = start + 1;
+    }
+
+    return total;
+}
+
+func power(base exponent) {
+    let result = 1;
+
+    while exponent > 0 {
+        let result = result * base;
+        let exponent = exponent - 1;
+    }
+
+    return result;
+}
+
+func classify(n) {
+    ladder {
+        n < 0 {
+            return "Negative";
+        }
+        n == 0 {
+            return "Zero";
+        }
+        n <= 10 {
+            return "Small";
+        }
+        n <= 100 {
+            return "Medium";
+        }
+        default {
+            return "Large";
+        }
     }
 }
 
-loop(0)
+func calculate_score(n) {
+    let a = sum_range(1, n);
+    let b = power(n, 2);
+    let c = sum_range(1, 5);
+
+    return a + b + c;
+}
+
+func process(n) {
+    let score = calculate_score(n);
+
+    if score > 100 {
+        return score + 50;
+    } else {
+        return score + 10;
+    }
+}
+
+let number = 6;
+
+print("=== BASIC TESTS ===");
+print(sum_range(1, 10));
+print(power(2, 8));
+print(classify(number));
+
+print("=== NESTED CALLS ===");
+print(calculate_score(number));
+print(process(number));
+
+print("=== VARIABLE TESTS ===");
+let x = 10;
+let y = power(x, 2);
+let z = sum_range(y, y + 5);
+
+print(x);
+print(y);
+print(z);
+
+print("=== CONDITIONAL TESTS ===");
+print(classify(-5));
+print(classify(0));
+print(classify(50));
+print(classify(500));

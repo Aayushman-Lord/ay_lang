@@ -22,6 +22,7 @@ use std::{fs, process::exit, vec};
 // ################
 #[derive(Debug, PartialEq, Clone)]
 enum TokenType {
+    MODILUS,
     COMMA,
     KEYWORD, // if, else, ladder
     IDENITFIER,
@@ -263,6 +264,12 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::COMMA,
                 val_: Option::None,
             });
+        } else if code_chars[count] == '%' {
+            count += 1;
+            lexed_code.push(Token {
+                type_: TokenType::MODILUS,
+                val_: Option::None,
+            });
         } else if code_chars[count] == 'd'
             && count + 1 < code_len
             && code_chars[count + 1] == 'e'
@@ -284,6 +291,26 @@ fn lexer(code: &str) -> Vec<Token> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("DEFAULT".to_owned()),
+            });
+        } else if code_chars[count] == 'r'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'e'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 't'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'u'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'r'
+            && count + 5 < code_len
+            && code_chars[count + 5] == 'n'
+            && count + 6 < code_len
+            && !code_chars[count + 6].is_alphanumeric()
+        {
+            count += 6;
+
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("RETURN".to_owned()),
             });
         } else if code_chars[count] == 'b'
             && count + 1 < code_len
@@ -519,6 +546,7 @@ enum ASTNode {
     While(WhileNode),
     Func(FuncNode),
     FuncCall(FuncCallNode),
+    Return(ReturnNode),
 }
 
 #[derive(Debug, Clone)]
@@ -624,6 +652,11 @@ struct FuncCallNode {
     args: Vec<ASTNode>,
 }
 
+#[derive(Debug, Clone)]
+struct ReturnNode {
+    expr: Option<Box<ASTNode>>,
+}
+
 // ###########
 //   PARSER
 // ###########
@@ -694,9 +727,76 @@ impl Parser {
 
             TokenType::IDENITFIER => {
                 self.advance();
-                Option::Some(ASTNode::Identifier_(Identifier {
-                    name: token.val_.unwrap(),
-                }))
+                let identifier = token.val_.unwrap();
+
+                // Process func call
+                if self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::LPAREN)
+                {
+                    let identifier = identifier;
+                    self.advance();
+                    let mut args: Vec<ASTNode> = vec![];
+
+                    while self
+                        .current_token
+                        .as_ref()
+                        .is_some_and(|t| t.type_ != TokenType::RPAREN)
+                    {
+                        if self
+                            .current_token
+                            .as_ref()
+                            .is_some_and(|t| t.type_ == TokenType::RPAREN)
+                        {
+                            break;
+                        }
+                        while self
+                            .current_token
+                            .as_ref()
+                            .is_some_and(|t| t.type_ == TokenType::NL)
+                        {
+                            self.advance();
+                        }
+
+                        let stuff = self.comprasion();
+                        args.push(stuff.unwrap());
+
+                        if self
+                            .current_token
+                            .as_ref()
+                            .is_some_and(|t| t.type_ == TokenType::COMMA)
+                        {
+                            self.advance();
+                            continue;
+                        }
+
+                        if self
+                            .current_token
+                            .as_ref()
+                            .is_some_and(|t| t.type_ == TokenType::RPAREN)
+                        {
+                            break;
+                        }
+
+                        panic!("Parser: Syntax Error: Expected a comma or rparen");
+                    }
+
+                    if self
+                        .current_token
+                        .as_ref()
+                        .is_some_and(|t| t.type_ != TokenType::RPAREN)
+                    {
+                        panic!("Parser: Expression: Error: expected right brakect.");
+                    }
+                    self.advance();
+
+                    return Some(ASTNode::FuncCall(FuncCallNode {
+                        identifier: identifier,
+                        args: args,
+                    }));
+                }
+                Option::Some(ASTNode::Identifier_(Identifier { name: identifier }))
             }
 
             TokenType::STRING => {
@@ -737,7 +837,7 @@ impl Parser {
         if self.current_token.as_ref().is_some()
             && matches!(
                 self.current_token.as_ref().unwrap().type_,
-                TokenType::DIV | TokenType::MUL
+                TokenType::DIV | TokenType::MUL | TokenType::MODILUS
             )
         {
             let op_token = self.current_token.clone();
@@ -937,6 +1037,27 @@ impl Parser {
             }));
         }
 
+        // process return
+        if self
+            .current_token
+            .as_ref()
+            .is_some_and(|t| t.type_ == TokenType::KEYWORD)
+            && self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.val_ == Some("RETURN".to_owned()))
+        {
+            self.advance();
+            if self.current_token.is_some() {
+                let return_stuff = self.expression();
+                self.advance();
+                return Some(ASTNode::Return(ReturnNode {
+                    expr: Some(Box::new(return_stuff.unwrap())),
+                }));
+            }
+            return Some(ASTNode::Return(ReturnNode { expr: None }));
+        }
+
         // Process variables
         if self.current_token.as_ref().unwrap().type_ == TokenType::KEYWORD
             && self.current_token.as_ref().unwrap().val_ == Option::Some("let".to_owned())
@@ -963,76 +1084,6 @@ impl Parser {
             return Option::Some(ASTNode::VariableDeclareation(VariableDeclareationNode {
                 var_name: var_name,
                 value: Box::new(var_value.unwrap()),
-            }));
-        }
-
-        // Process func call
-        if self
-            .current_token
-            .as_ref()
-            .is_some_and(|t| t.type_ == TokenType::IDENITFIER)
-            && &self.tokens[self.index + 1].type_ == &TokenType::LPAREN
-        {
-            let identifier = self.current_token.clone().unwrap().val_.unwrap();
-            self.advance();
-            self.advance();
-            let mut args: Vec<ASTNode> = vec![];
-
-            while self
-                .current_token
-                .as_ref()
-                .is_some_and(|t| t.type_ != TokenType::RPAREN)
-            {
-                if self
-                    .current_token
-                    .as_ref()
-                    .is_some_and(|t| t.type_ == TokenType::RPAREN)
-                {
-                    break;
-                }
-                while self
-                    .current_token
-                    .as_ref()
-                    .is_some_and(|t| t.type_ == TokenType::NL)
-                {
-                    self.advance();
-                }
-
-                let stuff = self.comprasion();
-                args.push(stuff.unwrap());
-
-                if self
-                    .current_token
-                    .as_ref()
-                    .is_some_and(|t| t.type_ == TokenType::COMMA)
-                {
-                    self.advance();
-                    continue;
-                }
-
-                if self
-                    .current_token
-                    .as_ref()
-                    .is_some_and(|t| t.type_ == TokenType::RPAREN)
-                {
-                    break;
-                }
-
-                panic!("Parser: Syntax Error: Expected a comma or rparen");
-            }
-
-            if self
-                .current_token
-                .as_ref()
-                .is_some_and(|t| t.type_ != TokenType::RPAREN)
-            {
-                panic!("Parser: Expression: Error: expected right brakect.");
-            }
-            self.advance();
-
-            return Some(ASTNode::FuncCall(FuncCallNode {
-                identifier: identifier,
-                args: args,
             }));
         }
 
@@ -1498,10 +1549,12 @@ struct Interpreter {
 
 #[derive(Debug, Clone)]
 enum DTypes {
+    NULL,
     float(f64),
     str(String),
     boolean(bool),
     keyword(String),
+    Return(Box<DTypes>),
 }
 
 fn to_bool(s: String) -> bool {
@@ -1523,11 +1576,13 @@ impl Interpreter {
                     _ => panic!("Interpreter: Error: Expected true/false got None"),
                 });
             }
+
             ASTNode::Number(number) => {
                 let num_str = number.token.val_.unwrap();
                 let num: f64 = num_str.parse().unwrap();
                 return DTypes::float(num);
             }
+
             ASTNode::UnaryOp(u_node) => {
                 let op = u_node.op;
                 if op == TokenType::PLUS {
@@ -1557,6 +1612,7 @@ impl Interpreter {
                     exit(1);
                 }
             }
+
             ASTNode::BinaryOp(b_node) => {
                 let op = b_node.op;
                 let left = self.visit(*b_node.left_node);
@@ -1568,6 +1624,7 @@ impl Interpreter {
                         TokenType::MINUS => DTypes::float(l - r),
                         TokenType::MUL => DTypes::float(l * r),
                         TokenType::DIV => DTypes::float(l / r),
+                        TokenType::MODILUS => DTypes::float(l % r),
                         _ => {
                             panic!("Unknown operator in binary operation");
                         }
@@ -1595,6 +1652,7 @@ impl Interpreter {
                     }
                 }
             }
+
             ASTNode::Comprasion(b_node) => {
                 let op = b_node.op;
                 let left = self.visit(*b_node.left);
@@ -1642,9 +1700,8 @@ impl Interpreter {
                     },
                     _ => panic!("Error: mismatched Dtypes"),
                 }
-
-                todo!();
             }
+
             ASTNode::VariableDeclareation(v_node) => {
                 let node = *v_node.value;
                 let value = self.visit(node);
@@ -1654,6 +1711,7 @@ impl Interpreter {
 
                 value
             }
+
             ASTNode::Identifier_(id_node) => {
                 let var_name = id_node.name;
                 let result = self
@@ -1663,12 +1721,14 @@ impl Interpreter {
 
                 result.clone()
             }
+
             ASTNode::String(str_node) => {
                 if str_node.value == Option::None {
                     return DTypes::str(String::from(""));
                 }
                 DTypes::str(str_node.value.unwrap())
             }
+
             ASTNode::If(if_node) => {
                 let mut condition = self.visit(if_node.condition.unwrap());
 
@@ -1676,22 +1736,34 @@ impl Interpreter {
                     DTypes::boolean(b) => {
                         if b == true {
                             for node in if_node.body {
-                                self.visit(node);
+                                match self.visit(node) {
+                                    DTypes::Return(r) => {
+                                        return DTypes::Return(r);
+                                    }
+                                    _ => (),
+                                };
                             }
                         } else if let Some(nodes) = if_node.else_body {
                             for node in nodes {
-                                self.visit(node);
+                                match self.visit(node) {
+                                    DTypes::Return(r) => {
+                                        return DTypes::Return(r);
+                                    }
+                                    _ => (),
+                                };
                             }
                         }
 
-                        return DTypes::str("".to_string());
+                        return DTypes::NULL;
                     }
                     _ => panic!("Interpreter: Error: Expected a boolean as condition."),
                 }
             }
+
             ASTNode::Keyword(k_node) => {
                 return DTypes::keyword(k_node.val_);
             }
+
             ASTNode::Ladder(l_node) => {
                 let list = l_node.ladder_list;
 
@@ -1709,10 +1781,15 @@ impl Interpreter {
                                                 break;
                                             }
                                         }
-                                        _ => print!(""),
+                                        _ => (),
                                     }
 
-                                    self.visit(node);
+                                    match self.visit(node) {
+                                        DTypes::Return(r) => {
+                                            return DTypes::Return(r);
+                                        }
+                                        _ => (),
+                                    };
                                 }
                                 break;
                             }
@@ -1721,13 +1798,13 @@ impl Interpreter {
                             if k == "DEFAULT" {
                                 for node in nodes {
                                     match self.visit(node) {
-                                        DTypes::boolean(b) => println!("{}", b),
-                                        DTypes::float(f) => println!("{}", f),
-                                        DTypes::str(s) => println!("{}", s),
-                                        _ => panic!("Interpreter: Error: unkown node"),
-                                    }
+                                        DTypes::Return(r) => {
+                                            return DTypes::Return(r);
+                                        }
+                                        _ => (),
+                                    };
                                 }
-                                return DTypes::str("".to_owned());
+                                return DTypes::NULL;
                             } else {
                                 panic!("Interpreter: Error: cannot use keyword as a condition.")
                             }
@@ -1736,11 +1813,12 @@ impl Interpreter {
                     }
                 }
 
-                DTypes::str("".to_owned())
+                DTypes::NULL
             }
+
             ASTNode::While(w_node) => {
                 if w_node.body.is_none() {
-                    return DTypes::str("".to_owned());
+                    return DTypes::NULL;
                 }
 
                 let nodes = w_node.body.unwrap();
@@ -1753,7 +1831,12 @@ impl Interpreter {
                             }
                             let mut continue_ = false;
                             for node in &nodes {
-                                self.visit(node.to_owned());
+                                match self.visit(node.to_owned()){
+                                    DTypes::Return(r) =>{ 
+                                        return DTypes::Return(r);
+                                    }
+                                    _ => ()
+                                }
                             }
                             if continue_ {
                                 continue;
@@ -1762,8 +1845,9 @@ impl Interpreter {
                         _ => panic!("Error: cannot use '{:?}' as a condition", condition),
                     }
                 }
-                DTypes::str("".to_owned())
+                DTypes::NULL
             }
+
             ASTNode::Func(f_node) => {
                 let identifier = f_node.identifier;
                 let body = f_node.body;
@@ -1771,8 +1855,9 @@ impl Interpreter {
 
                 self.func_register.insert(identifier, (args, body));
 
-                DTypes::str("".to_owned())
+                DTypes::NULL
             }
+
             ASTNode::FuncCall(fc_node) => {
                 if &fc_node.identifier == "print" {
                     for arg in &fc_node.args {
@@ -1798,6 +1883,7 @@ impl Interpreter {
                 let func = self.func_register.get(&fc_node.identifier).unwrap().clone();
 
                 if fc_node.args.is_empty() {
+
                     for node in self
                         .func_register
                         .get(&fc_node.identifier)
@@ -1806,13 +1892,11 @@ impl Interpreter {
                         .1
                     {
                         match self.visit(node.clone()) {
-                            DTypes::float(f) => println!("{}", f),
-                            DTypes::str(s) => println!("{}", s),
-                            DTypes::boolean(b) => println!("{}", b),
-                            _ => panic!("Interpreter: Runtime Error: unexpected node: {:?}", node),
+                            DTypes::Return(r) => return *r,
+                            _ => (),
                         }
                     }
-                    return DTypes::str("".to_owned());
+                    return DTypes::NULL;
                 }
 
                 if &fc_node.args.len() > &func.0.len() || &fc_node.args.len() < &func.0.len() {
@@ -1823,18 +1907,37 @@ impl Interpreter {
 
                 let args = func.0.clone();
                 let mut i: usize = 0;
-                for arg in args {
+
+                for arg in args.clone() {
                     let value = self.visit(fc_node.args[i].clone());
+
                     self.var_list.insert(arg.clone(), value);
                     i += 1;
                 }
 
-                for node in func.1{
-                    self.visit(node);
+                for node in func.1 {
+                    match self.visit(node) {
+                        DTypes::Return(r) => {
+                           return *r;
+                        }
+                        _ => (),
+                    }
                 }
 
-                DTypes::str("".to_owned())
+                for arg in args {
+                    self.var_list.remove(&arg.clone());
+                }
+
+                DTypes::NULL
             }
+
+            ASTNode::Return(r_node) => {
+                if r_node.expr.is_some() {
+                    return DTypes::Return(Box::new(self.visit(*r_node.expr.unwrap())));
+                }
+                DTypes::NULL
+            }
+
             _ => {
                 println!("Interpreter: Error: Unkown node: {:?}", node);
                 exit(1);
@@ -1846,7 +1949,7 @@ impl Interpreter {
 fn main() {
     // let args: Vec<String> = env::args().collect();
     // let program_name = args[1].clone();
-    let content = fs::read_to_string("file.ayl");
+    let content: Result<String, std::io::Error> = fs::read_to_string("file.ayl");
 
     let code = match content {
         Ok(code) => code,

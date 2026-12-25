@@ -5,7 +5,8 @@ Startement: KEYWORD-> 'FUNC' IDENITFIER LPAREN ARGS RPAPREN LCURLPAREN (STATEMEN
           : (1/2) they can be mixed 
           : Expression
 
-Expression: IDENITFIER LPAREN ARGS RPAPREN
+Expression: Return Expression
+          : IDENITFIER LPAREN ARGS RPAPREN
           : KEYWORD->'let' IDENITFIER EQ Expression
           : Comprasion
           : Keywords
@@ -24,4 +25,4 @@ Factor: string
       : LPAREN Expression RPAPREN
       : +Factor
       : -Factor
-      
+      : IDENITFIER LPAREN ARGS RPAPREN

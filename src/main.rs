@@ -1,21 +1,53 @@
 use core::{fmt, panic};
 use std::collections::HashMap;
 use std::{fs, process::exit, vec};
+// use std::env;
 
-//  Token Vector Display trait
+// ###########
+// Error stuff
+// ###########
 
-// struct TokenVector {
-//     vec: Vec<Token>,
-// }
+enum ErrorType {
+    UnexpectedError,
+    SyntaxError,
+}
 
-// impl fmt::Display for TokenVector {
-//     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-//         for token in &self.vec {
-//             write!(f, " `{}` ", token)?;
-//         }
-//         Ok(())
-//     }
-// }
+impl fmt::Display for ErrorType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ErrorType::UnexpectedError => write!(f, "Unexpected Error"),
+            ErrorType::SyntaxError => write!(f, "Syntax Error"),
+        }
+    }
+}
+
+struct AyError {
+    error_type: ErrorType,
+    message: String,
+    line_number: usize,
+    line: String,
+}
+
+fn render_error(err: AyError) {
+    println!("{}: {}", err.error_type, err.message);
+    println!();
+    let line_size = err.line.len();
+    let number_size = err.line_number.to_string().len();
+    println!("{}| {}", err.line_number + 1, err.line);
+
+    print!(" ");
+    for mut j in 0..number_size {
+        print!(" ");
+        j += 1;
+    }
+
+    for mut i in 0..line_size {
+        print!("^");
+        i += 1;
+    }
+    println!();
+    println!();
+}
 
 // ################
 // Tokens and stuff
@@ -70,14 +102,17 @@ impl fmt::Display for Token {
 //     LEXER
 // #############
 
-fn lexer(code: &str) -> Vec<Token> {
+fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
     let code = code.to_string();
+    let lines: Vec<&str> = code.lines().collect();
     let mut count = 0;
 
     let code_chars: Vec<char> = code.chars().collect();
     let code_len = code_chars.len();
 
     let mut lexed_code: Vec<Token> = vec![];
+
+    let mut line_number: usize = 0;
 
     while count < code_len {
         if code_chars[count] == ' ' || code_chars[count] == '\t' {
@@ -151,7 +186,12 @@ fn lexer(code: &str) -> Vec<Token> {
             }
 
             if !found {
-                panic!("Error: missing closing '\"'.");
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    message: "Expected closing '\"'".to_owned(),
+                    line_number,
+                    line: lines[line_number].to_owned(),
+                });
             }
 
             count += 1;
@@ -304,9 +344,28 @@ fn lexer(code: &str) -> Vec<Token> {
             && count + 5 < code_len
             && code_chars[count + 5] == 'n'
             && count + 6 < code_len
-            && !code_chars[count + 6].is_alphanumeric()
+            && !code_chars[count + 6].is_alphanumeric() 
         {
             count += 6;
+
+            lexed_code.push(Token {
+                type_: TokenType::KEYWORD,
+                val_: Some("RETURN".to_owned()),
+            });
+        } else if code_chars[count] == 'r'
+            && count + 1 < code_len
+            && code_chars[count + 1] == 'e'
+            && count + 2 < code_len
+            && code_chars[count + 2] == 't'
+            && count + 3 < code_len
+            && code_chars[count + 3] == 'u'
+            && count + 4 < code_len
+            && code_chars[count + 4] == 'r'
+            && count + 5 < code_len
+            && code_chars[count + 5] == 'n'
+            && !count + 6 < code_len
+        {
+            count += 5;
 
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
@@ -379,6 +438,9 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::NL,
                 val_: Option::None,
             });
+            if code_chars[count] == '\n' {
+                line_number += 1;
+            }
             count += 1;
         } else if code_chars[count] == 'i'
             && count + 1 < code_len
@@ -421,23 +483,6 @@ fn lexer(code: &str) -> Vec<Token> {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("FUNC".to_string()),
             })
-        } else if code_chars[count] == 'w'
-            && count + 1 < code_len
-            && code_chars[count + 1] == 'h'
-            && count + 2 < code_len
-            && code_chars[count + 2] == 'i'
-            && count + 3 < code_len
-            && code_chars[count + 3] == 'l'
-            && count + 4 < code_len
-            && code_chars[count + 4] == 'e'
-            && count + 5 < code_len
-            && code_chars[count + 5].is_alphanumeric()
-        {
-            count += 5;
-            lexed_code.push(Token {
-                type_: TokenType::KEYWORD,
-                val_: Some("WHILE".to_owned()),
-            });
         } else if code_chars[count] == 'l'
             && count + 1 < code_len
             && code_chars[count + 1] == 'a'
@@ -501,13 +546,10 @@ fn lexer(code: &str) -> Vec<Token> {
             let mut id_string = String::from("");
 
             while count < code_len
-                && (code_chars[count].is_ascii_alphabetic() || code_chars[count] == '_')
+                && (code_chars[count].is_ascii_alphabetic() || code_chars[count] == '_' || code_chars[count].is_numeric())
             {
                 id_string += code_chars[count].to_string().as_ref();
                 count += 1;
-            }
-            if id_string.is_empty() {
-                println!("IT is supposed to be IMPOSSIBLE!");
             }
 
             lexed_code.push(Token {
@@ -515,21 +557,23 @@ fn lexer(code: &str) -> Vec<Token> {
                 val_: Option::Some(id_string),
             })
         } else {
-            println!(
-                "Error: Invalid Token: {} index: {}",
-                code_chars[count], count
-            );
-            exit(1);
+            return Err(AyError {
+                error_type: ErrorType::UnexpectedError,
+                message: format!("Unexpected token: '{}'", code_chars[count]),
+                line_number: line_number,
+                line: lines[line_number].to_owned(),
+            });
         }
     }
 
-    lexed_code
+    Ok(lexed_code)
 }
 
 // ##########
 //   NODES
 // ##########
 
+//AST Node
 #[derive(Debug, Clone)]
 enum ASTNode {
     Boolean(BoolNode),
@@ -549,16 +593,19 @@ enum ASTNode {
     Return(ReturnNode),
 }
 
+// StringNode
 #[derive(Debug, Clone)]
 struct StringNode {
     value: Option<String>,
 }
 
+// BoolNode
 #[derive(Debug, Clone)]
 struct BoolNode {
     token: Token,
 }
 
+// NumberNode
 #[derive(Clone, Debug)]
 struct NumberNode {
     token: Token,
@@ -569,6 +616,7 @@ impl fmt::Display for NumberNode {
     }
 }
 
+// BinOpNode
 #[derive(Debug, Clone)]
 struct BinOpNode {
     left_node: Box<ASTNode>,
@@ -586,6 +634,7 @@ impl fmt::Display for BinOpNode {
     }
 }
 
+// UnaryOpNode
 #[derive(Debug, Clone)]
 struct UnaryOpNode {
     operand: Box<ASTNode>,
@@ -598,17 +647,20 @@ impl fmt::Display for UnaryOpNode {
     }
 }
 
+// VariableDeclareationNode
 #[derive(Debug, Clone)]
 struct VariableDeclareationNode {
     var_name: String,
     value: Box<ASTNode>,
 }
 
+// Identifier
 #[derive(Debug, Clone)]
 struct Identifier {
     name: String,
 }
 
+// CompOpNode
 #[derive(Debug, Clone)]
 struct CompOpNode {
     left: Box<ASTNode>,
@@ -616,6 +668,7 @@ struct CompOpNode {
     right: Box<ASTNode>,
 }
 
+// IfNode
 #[derive(Debug, Clone)]
 struct IfNode {
     condition: Box<Option<ASTNode>>,
@@ -623,22 +676,26 @@ struct IfNode {
     else_body: Option<Vec<ASTNode>>,
 }
 
+// LadderNode
 #[derive(Debug, Clone)]
 struct LadderNode {
     ladder_list: Vec<(ASTNode, Vec<ASTNode>)>,
 }
 
+// SingleKeywordNode
 #[derive(Debug, Clone)]
 struct SingleKeywordNode {
     val_: String,
 }
 
+// WhileNode
 #[derive(Debug, Clone)]
 struct WhileNode {
     conditon: Box<ASTNode>,
     body: Option<Vec<ASTNode>>,
 }
 
+// FuncNode
 #[derive(Debug, Clone)]
 struct FuncNode {
     identifier: String,
@@ -646,12 +703,14 @@ struct FuncNode {
     body: Vec<ASTNode>,
 }
 
+// FuncCallNode
 #[derive(Debug, Clone)]
 struct FuncCallNode {
     identifier: String,
     args: Vec<ASTNode>,
 }
 
+// ReturnNode
 #[derive(Debug, Clone)]
 struct ReturnNode {
     expr: Option<Box<ASTNode>>,
@@ -1831,11 +1890,11 @@ impl Interpreter {
                             }
                             let mut continue_ = false;
                             for node in &nodes {
-                                match self.visit(node.to_owned()){
-                                    DTypes::Return(r) =>{ 
+                                match self.visit(node.to_owned()) {
+                                    DTypes::Return(r) => {
                                         return DTypes::Return(r);
                                     }
-                                    _ => ()
+                                    _ => (),
                                 }
                             }
                             if continue_ {
@@ -1883,7 +1942,6 @@ impl Interpreter {
                 let func = self.func_register.get(&fc_node.identifier).unwrap().clone();
 
                 if fc_node.args.is_empty() {
-
                     for node in self
                         .func_register
                         .get(&fc_node.identifier)
@@ -1918,7 +1976,7 @@ impl Interpreter {
                 for node in func.1 {
                     match self.visit(node) {
                         DTypes::Return(r) => {
-                           return *r;
+                            return *r;
                         }
                         _ => (),
                     }
@@ -1959,7 +2017,13 @@ fn main() {
         }
     };
 
-    let lexed_code = lexer(&code);
+    let lexed_code = match lexer(&code) {
+        Ok(o) => o,
+        Err(e) => {
+            render_error(e);
+            return;
+        }
+    };
 
     if lexed_code.is_empty() {
         return;

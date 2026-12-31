@@ -1,5 +1,6 @@
 use core::{fmt, panic};
 use std::collections::HashMap;
+use std::f32::consts::E;
 use std::{fs, process::exit, vec};
 // use std::env;
 
@@ -86,6 +87,8 @@ enum TokenType {
 struct Token {
     type_: TokenType,
     val_: Option<String>,
+    line: String,
+    line_number: usize,
 }
 
 impl fmt::Display for Token {
@@ -148,6 +151,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
                     lexed_code.push(Token {
                         type_: TokenType::FLOAT,
                         val_: Some(number),
+                        line: lines[line_number].to_owned(),
+                        line_number: line_number,
                     });
                     count += 1;
                     continue;
@@ -156,6 +161,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
                 lexed_code.push(Token {
                     type_: TokenType::INT,
                     val_: Some(number),
+                    line: lines[line_number].to_owned(),
+                    line_number: line_number,
                 });
                 count += 1;
                 continue;
@@ -164,6 +171,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::INT,
                 val_: Some(code_chars[count].to_string()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
 
             count += 1;
@@ -198,12 +207,16 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::STRING,
                 val_: Option::Some(str_),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             continue;
         } else if code_chars[count] == '+' {
             lexed_code.push(Token {
                 type_: TokenType::PLUS,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -211,6 +224,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::MINUS,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -218,6 +233,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::MUL,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -225,6 +242,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::DIV,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -232,6 +251,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::LCURLPAREN,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -239,6 +260,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::RCURLPAREN,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -246,6 +269,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::LPAREN,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -253,6 +278,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::RPAREN,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
             continue;
@@ -261,11 +288,15 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::EQUALTO,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == '=' {
             lexed_code.push(Token {
                 type_: TokenType::EQ,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             count += 1;
         } else if code_chars[count] == '>' && count + 1 < code_len && code_chars[count + 1] == '=' {
@@ -273,42 +304,56 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::GREATERTHANEQUALTO,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == '<' && count + 1 < code_len && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::LESSTHANEQUALTO,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == '!' && count + 1 < code_len && code_chars[count + 1] == '=' {
             count += 2;
             lexed_code.push(Token {
                 type_: TokenType::NOTEQUALTO,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == '>' {
             count += 1;
             lexed_code.push(Token {
                 type_: TokenType::GREATERTHAN,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == '<' {
             count += 1;
             lexed_code.push(Token {
                 type_: TokenType::LESSTHAN,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == ',' {
             count += 1;
             lexed_code.push(Token {
                 type_: TokenType::COMMA,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == '%' {
             count += 1;
             lexed_code.push(Token {
                 type_: TokenType::MODILUS,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == 'd'
             && count + 1 < code_len
@@ -331,6 +376,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("DEFAULT".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == 'r'
             && count + 1 < code_len
@@ -344,13 +391,15 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             && count + 5 < code_len
             && code_chars[count + 5] == 'n'
             && count + 6 < code_len
-            && !code_chars[count + 6].is_alphanumeric() 
+            && !code_chars[count + 6].is_alphanumeric()
         {
             count += 6;
 
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("RETURN".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == 'r'
             && count + 1 < code_len
@@ -370,6 +419,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("RETURN".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == 'b'
             && count + 1 < code_len
@@ -387,6 +438,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("BREAK".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == 'l'
             && count + 1 < code_len
@@ -400,6 +453,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("let".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == 't'
             && count + 1 < code_len
@@ -415,6 +470,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::BOOL,
                 val_: Option::Some("true".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == 'f'
             && count + 1 < code_len
@@ -432,11 +489,15 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::BOOL,
                 val_: Option::Some("false".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == ';' || code_chars[count] == '\n' {
             lexed_code.push(Token {
                 type_: TokenType::NL,
                 val_: Option::None,
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
             if code_chars[count] == '\n' {
                 line_number += 1;
@@ -452,6 +513,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("IF".to_string()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == 'e'
             && count + 1 < code_len
@@ -467,6 +530,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("ELSE".to_string()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == 'f'
             && count + 1 < code_len
@@ -482,6 +547,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Option::Some("FUNC".to_string()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == 'l'
             && count + 1 < code_len
@@ -501,6 +568,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("LADDER".to_string()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else if code_chars[count] == 'w'
             && count + 1 < code_len
@@ -518,6 +587,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("WHILE".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count] == 'c'
             && count + 1 < code_len
@@ -541,12 +612,16 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::KEYWORD,
                 val_: Some("CONTINUE".to_owned()),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             });
         } else if code_chars[count].is_ascii_alphabetic() {
             let mut id_string = String::from("");
 
             while count < code_len
-                && (code_chars[count].is_ascii_alphabetic() || code_chars[count] == '_' || code_chars[count].is_numeric())
+                && (code_chars[count].is_ascii_alphabetic()
+                    || code_chars[count] == '_'
+                    || code_chars[count].is_numeric())
             {
                 id_string += code_chars[count].to_string().as_ref();
                 count += 1;
@@ -555,6 +630,8 @@ fn lexer(code: &str) -> Result<Vec<Token>, AyError> {
             lexed_code.push(Token {
                 type_: TokenType::IDENITFIER,
                 val_: Option::Some(id_string),
+                line: lines[line_number].to_owned(),
+                line_number: line_number,
             })
         } else {
             return Err(AyError {
@@ -726,15 +803,18 @@ struct Parser {
 }
 
 impl Parser {
-    fn parse(&mut self) -> Vec<ASTNode> {
+    fn parse(&mut self) -> Result<Vec<ASTNode>, AyError> {
         let mut statements: Vec<ASTNode> = vec![];
 
         while self.index < self.tokens.len() {
             let node = self.statement();
-            statements.push(node.unwrap());
+            statements.push(match node {
+                Ok(n) => n,
+                Err(e) => return Err(e),
+            });
 
             if self.current_token.is_none() {
-                return statements;
+                return Ok(statements);
             }
 
             while self
@@ -745,7 +825,7 @@ impl Parser {
                 self.advance();
             }
         }
-        statements
+        Ok(statements)
     }
 
     fn advance(&mut self) -> Option<Token> {
@@ -759,7 +839,7 @@ impl Parser {
         return self.current_token.clone();
     }
 
-    fn factor(&mut self) -> Option<ASTNode> {
+    fn factor(&mut self) -> Result<ASTNode, AyError> {
         let token = self.current_token.as_ref().unwrap().clone();
 
         // Handles Numerical factors
@@ -768,20 +848,20 @@ impl Parser {
                 let op = token.type_.clone();
                 self.advance();
                 let operand = self.factor();
-                return Option::Some(ASTNode::UnaryOp(UnaryOpNode {
-                    operand: Box::new(operand.unwrap()),
+                return Ok(ASTNode::UnaryOp(UnaryOpNode {
+                    operand: Box::new(operand?),
                     op,
                 }));
             }
 
             TokenType::INT | TokenType::FLOAT => {
                 self.advance();
-                return Option::Some(ASTNode::Number(NumberNode { token: token }));
+                return Ok(ASTNode::Number(NumberNode { token: token }));
             }
 
             TokenType::BOOL => {
                 self.advance();
-                Option::Some(ASTNode::Boolean(BoolNode { token: token }))
+                Ok(ASTNode::Boolean(BoolNode { token: token }))
             }
 
             TokenType::IDENITFIER => {
@@ -818,8 +898,8 @@ impl Parser {
                             self.advance();
                         }
 
-                        let stuff = self.comprasion();
-                        args.push(stuff.unwrap());
+                        let stuff = self.comprasion()?;
+                        args.push(stuff);
 
                         if self
                             .current_token
@@ -838,7 +918,12 @@ impl Parser {
                             break;
                         }
 
-                        panic!("Parser: Syntax Error: Expected a comma or rparen");
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected a comma or rparen".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
                     }
 
                     if self
@@ -846,50 +931,67 @@ impl Parser {
                         .as_ref()
                         .is_some_and(|t| t.type_ != TokenType::RPAREN)
                     {
-                        panic!("Parser: Expression: Error: expected right brakect.");
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected rparen".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
                     }
                     self.advance();
 
-                    return Some(ASTNode::FuncCall(FuncCallNode {
+                    return Ok(ASTNode::FuncCall(FuncCallNode {
                         identifier: identifier,
                         args: args,
                     }));
                 }
-                Option::Some(ASTNode::Identifier_(Identifier { name: identifier }))
+                Ok(ASTNode::Identifier_(Identifier { name: identifier }))
             }
 
             TokenType::STRING => {
                 self.advance();
-                Option::Some(ASTNode::String(StringNode { value: token.val_ }))
+                Ok(ASTNode::String(StringNode { value: token.val_ }))
             }
 
             TokenType::LPAREN => {
                 self.advance();
-                let exp = self.expression();
+                let exp = self.expression()?;
 
                 if self.current_token.is_some()
                     && self.current_token.as_ref().unwrap().type_ == TokenType::RPAREN
                 {
                     self.advance();
                     if exp.is_some() {
-                        return exp;
+                        return Ok(exp.unwrap());
                     } else {
-                        println!("Error: expression is NONE");
-                        exit(1);
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected expression found None".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
                     }
                 }
-                println!("Error: cannot find Right parenthesis");
-                exit(1);
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    message: "Expected a rparen".to_owned(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                    line: self.current_token.as_ref().unwrap().line.clone(),
+                });
             }
             _ => {
-                println!("Factor: Error: Unkown token type: {}", token);
-                exit(1);
+                return Err(AyError {
+                    error_type: ErrorType::UnexpectedError,
+                    message: "Unexpected token".to_owned(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                    line: self.current_token.as_ref().unwrap().line.clone(),
+                });
             }
         }
     }
 
-    fn term(&mut self) -> Option<ASTNode> {
-        let left = self.factor();
+    fn term(&mut self) -> Result<ASTNode, AyError> {
+        let left = self.factor()?;
 
         let mut trm: BinOpNode;
 
@@ -904,8 +1006,8 @@ impl Parser {
             let right = self.factor();
 
             trm = BinOpNode {
-                left_node: Box::new(left.unwrap()),
-                right_node: Box::new(right.unwrap()),
+                left_node: Box::new(left),
+                right_node: Box::new(right?),
                 op: op_token.unwrap().type_,
             };
 
@@ -923,26 +1025,17 @@ impl Parser {
                 trm = BinOpNode {
                     left_node: Box::new(ASTNode::BinaryOp(left_node)),
                     op: op.type_,
-                    right_node: Box::new(right_node.unwrap()),
+                    right_node: Box::new(right_node?),
                 };
             }
 
-            return Option::Some(ASTNode::BinaryOp(trm));
+            return Ok(ASTNode::BinaryOp(trm));
         }
-
-        if left.is_some() {
-            return Option::Some(left.unwrap());
-        }
-
-        Option::None
+        Ok(left)
     }
 
-    fn arithmetic(&mut self) -> Option<ASTNode> {
-        let mut left: Option<ASTNode> = self.term();
-        if left.is_none() {
-            left = Some(self.factor().unwrap());
-        }
-
+    fn arithmetic(&mut self) -> Result<ASTNode, AyError> {
+        let left = self.term()?;
         let mut trm: BinOpNode;
 
         if self.current_token.as_ref().is_some()
@@ -956,8 +1049,8 @@ impl Parser {
             let right = self.term();
 
             trm = BinOpNode {
-                left_node: Box::new(left.unwrap()),
-                right_node: Box::new(right.unwrap()),
+                left_node: Box::new(left),
+                right_node: Box::new(right?),
                 op: op_token.unwrap().type_,
             };
 
@@ -975,24 +1068,18 @@ impl Parser {
                 trm = BinOpNode {
                     left_node: Box::new(ASTNode::BinaryOp(left_node)),
                     op: op.type_,
-                    right_node: Box::new(right_node.unwrap()),
+                    right_node: Box::new(right_node?),
                 };
             }
 
-            return Option::Some(ASTNode::BinaryOp(trm));
+            return Ok(ASTNode::BinaryOp(trm));
         }
-
-        if left.is_some() {
-            return Option::Some(left.unwrap());
-        }
-        Option::None
+        Ok(left)
     }
 
-    fn comprasion(&mut self) -> Option<ASTNode> {
-        let mut left: Option<ASTNode> = self.arithmetic();
-        if left.is_none() {
-            left = Some(self.factor().unwrap());
-        }
+    fn comprasion(&mut self) -> Result<ASTNode, AyError> {
+        let mut left = self.arithmetic()?;
+
         let mut trm: CompOpNode;
 
         if self.current_token.as_ref().is_some()
@@ -1011,8 +1098,8 @@ impl Parser {
             let right = self.arithmetic();
 
             trm = CompOpNode {
-                left: Box::new(left.unwrap()),
-                right: Box::new(right.unwrap()),
+                left: Box::new(left),
+                right: Box::new(right?),
                 op: op_token.unwrap().type_,
             };
 
@@ -1035,20 +1122,17 @@ impl Parser {
                 trm = CompOpNode {
                     left: Box::new(ASTNode::Comprasion(left_node)),
                     op: op.type_,
-                    right: Box::new(right_node.unwrap()),
+                    right: Box::new(right_node?),
                 };
             }
 
-            return Option::Some(ASTNode::Comprasion(trm));
+            return Ok(ASTNode::Comprasion(trm));
         }
 
-        if left.is_some() {
-            return Option::Some(left.unwrap());
-        }
-        Option::None
+        return Ok(left);
     }
 
-    fn expression(&mut self) -> Option<ASTNode> {
+    fn expression(&mut self) -> Result<Option<ASTNode>, AyError> {
         if self.current_token.is_none() {
             println!("Error: no tokens found");
             exit(1);
@@ -1065,9 +1149,9 @@ impl Parser {
                 .is_some_and(|t| t.val_ == Some("CONTINUE".to_owned()))
         {
             self.advance();
-            return Some(ASTNode::Keyword(SingleKeywordNode {
+            return Ok(Some(ASTNode::Keyword(SingleKeywordNode {
                 val_: "CONTINUE".to_owned(),
-            }));
+            })));
         }
 
         // process break
@@ -1081,9 +1165,9 @@ impl Parser {
                 .is_some_and(|t| t.val_ == Some("BREAK".to_owned()))
         {
             self.advance();
-            return Some(ASTNode::Keyword(SingleKeywordNode {
+            return Ok(Some(ASTNode::Keyword(SingleKeywordNode {
                 val_: "BREAK".to_owned(),
-            }));
+            })));
         }
 
         // process default
@@ -1091,9 +1175,9 @@ impl Parser {
             && self.current_token.as_ref().unwrap().val_ == Option::Some("DEFAULT".to_owned())
         {
             self.advance();
-            return Some(ASTNode::Keyword(SingleKeywordNode {
+            return Ok(Some(ASTNode::Keyword(SingleKeywordNode {
                 val_: "DEFAULT".to_owned(),
-            }));
+            })));
         }
 
         // process return
@@ -1108,13 +1192,13 @@ impl Parser {
         {
             self.advance();
             if self.current_token.is_some() {
-                let return_stuff = self.expression();
+                let return_stuff = self.expression()?;
                 self.advance();
-                return Some(ASTNode::Return(ReturnNode {
+                return Ok(Some(ASTNode::Return(ReturnNode {
                     expr: Some(Box::new(return_stuff.unwrap())),
-                }));
+                })));
             }
-            return Some(ASTNode::Return(ReturnNode { expr: None }));
+            return Ok(Some(ASTNode::Return(ReturnNode { expr: None })));
         }
 
         // Process variables
@@ -1134,24 +1218,32 @@ impl Parser {
             }
             self.advance();
 
-            let var_value = self.comprasion();
+            let var_value = self.comprasion()?;
 
-            if var_value.is_none() {
-                println!("Syntax Error: expected an expression.");
-            }
-
-            return Option::Some(ASTNode::VariableDeclareation(VariableDeclareationNode {
-                var_name: var_name,
-                value: Box::new(var_value.unwrap()),
-            }));
+            return Ok(Some(ASTNode::VariableDeclareation(
+                VariableDeclareationNode {
+                    var_name: var_name,
+                    value: Box::new(var_value),
+                },
+            )));
         }
 
-        return self.comprasion();
+        return Ok(Some(self.comprasion()?));
     }
 
-    fn statement(&mut self) -> Option<ASTNode> {
+    fn statement(&mut self) -> Result<ASTNode, AyError> {
         if self.current_token.is_none() {
-            return self.expression();
+            return Ok(match self.expression()? {
+                Some(s) => s,
+                None => {
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                        message: "Expression returned none.".to_string(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                    });
+                }
+            });
         }
 
         let current_token = self.current_token.clone().unwrap();
@@ -1167,7 +1259,7 @@ impl Parser {
             while self.current_token.clone().unwrap().type_ == TokenType::NL {
                 self.advance();
             }
-            let condition = self.expression();
+            let condition = self.expression()?;
 
             let mut else_body: Vec<ASTNode> = vec![];
 
@@ -1177,10 +1269,7 @@ impl Parser {
                 while self.current_token.clone().unwrap().type_ == TokenType::NL {
                     self.advance();
                 }
-                if_body.push(match self.statement() {
-                    Option::Some(s) => s,
-                    Option::None => panic!("Error: No body provided for if statement."),
-                });
+                if_body.push(self.statement()?);
                 while self
                     .current_token
                     .as_ref()
@@ -1199,18 +1288,18 @@ impl Parser {
                             self.advance();
                         }
 
-                        else_body.push(self.statement().unwrap());
+                        else_body.push(self.statement()?);
                     }
 
                     if !else_body.is_empty() {
-                        return Some(ASTNode::If(IfNode {
+                        return Ok(ASTNode::If(IfNode {
                             condition: Box::new(condition),
                             body: if_body,
                             else_body: Some(else_body),
                         }));
                     }
                 }
-                return Some(ASTNode::If(IfNode {
+                return Ok(ASTNode::If(IfNode {
                     condition: Box::new(condition),
                     body: if_body,
                     else_body: Option::None,
@@ -1225,10 +1314,7 @@ impl Parser {
                 if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN {
                     break;
                 }
-                if_body.push(match self.statement() {
-                    Option::Some(s) => s,
-                    Option::None => break,
-                });
+                if_body.push(self.statement()?);
                 self.advance();
             }
             self.advance();
@@ -1251,14 +1337,14 @@ impl Parser {
                         if self.current_token.clone().unwrap().type_ == TokenType::RCURLPAREN {
                             break;
                         }
-                        else_body.push(self.statement().unwrap());
+                        else_body.push(self.statement()?);
                         self.advance();
                     }
                     self.advance();
                 }
 
                 if !else_body.is_empty() {
-                    return Some(ASTNode::If(IfNode {
+                    return Ok(ASTNode::If(IfNode {
                         condition: Box::new(condition),
                         body: if_body,
                         else_body: Some(else_body),
@@ -1267,7 +1353,7 @@ impl Parser {
             }
 
             self.advance();
-            return Option::Some(ASTNode::If(IfNode {
+            return Ok(ASTNode::If(IfNode {
                 condition: Box::new(condition),
                 body: if_body,
                 else_body: Option::None,
@@ -1360,12 +1446,25 @@ impl Parser {
                     }
                 }
 
-                ladder_list.push((condition, nodes));
+                ladder_list.push((
+                    match condition {
+                        Some(s) => s,
+                        None => {
+                            return Err(AyError {
+                                error_type: ErrorType::SyntaxError,
+                                message: "Expected a condition found none".to_string(),
+                                line_number: self.current_token.as_ref().unwrap().line_number,
+                                line: self.current_token.as_ref().unwrap().line.clone(),
+                            });
+                        }
+                    },
+                    nodes,
+                ));
                 self.advance();
             }
 
             self.advance();
-            return Some(ASTNode::Ladder(LadderNode {
+            return Ok(ASTNode::Ladder(LadderNode {
                 ladder_list: ladder_list,
             }));
         }
@@ -1382,7 +1481,17 @@ impl Parser {
             {
                 self.advance();
             }
-            let condition = self.expression()?;
+            let condition = match self.expression()? {
+                Some(s) => s,
+                None => {
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                        message: "Expression returned none.".to_string(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                    });
+                }
+            };
             let mut body: Vec<ASTNode> = vec![];
             if self
                 .current_token
@@ -1390,7 +1499,7 @@ impl Parser {
                 .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
             {
                 body.push(self.statement()?);
-                return Some(ASTNode::While(WhileNode {
+                return Ok(ASTNode::While(WhileNode {
                     conditon: Box::new(condition),
                     body: Some(body),
                 }));
@@ -1428,12 +1537,12 @@ impl Parser {
             self.advance();
 
             if body.is_empty() {
-                return Some(ASTNode::While(WhileNode {
+                return Ok(ASTNode::While(WhileNode {
                     conditon: Box::new(condition),
                     body: None,
                 }));
             }
-            return Some(ASTNode::While(WhileNode {
+            return Ok(ASTNode::While(WhileNode {
                 conditon: Box::new(condition),
                 body: Some(body),
             }));
@@ -1510,7 +1619,7 @@ impl Parser {
                 }
                 self.advance();
 
-                return Some(ASTNode::Func(FuncNode {
+                return Ok(ASTNode::Func(FuncNode {
                     identifier: identifier,
                     args: vec![],
                     body: body,
@@ -1585,7 +1694,7 @@ impl Parser {
                 }
                 self.advance();
 
-                return Some(ASTNode::Func(FuncNode {
+                return Ok(ASTNode::Func(FuncNode {
                     identifier: identifier,
                     args: args,
                     body: body,
@@ -1594,7 +1703,17 @@ impl Parser {
 
             panic!("Parser : Error: ITS UNREACHABLE.");
         }
-        self.expression()
+        Ok(match self.expression()? {
+            Some(s) => s,
+            None => {
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    line: self.current_token.as_ref().unwrap().line.clone(),
+                    message: "Expression returned none.".to_string(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                });
+            }
+        })
     }
 }
 
@@ -2043,7 +2162,15 @@ fn main() {
 
     // println!("{:?}", parsed_code_vec);
 
-    for node in parsed_code_vec {
+    let code = match parsed_code_vec {
+        Ok(o) => o,
+        Err(e) => {
+            render_error(e);
+            return;
+        }
+    };
+
+    for node in code {
         interpreter.visit(node);
     }
 }

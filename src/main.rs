@@ -1,6 +1,7 @@
 use core::{fmt, panic};
 use std::collections::HashMap;
 use std::f32::consts::E;
+use std::fmt::format;
 use std::{fs, process::exit, vec};
 // use std::env;
 
@@ -41,7 +42,8 @@ fn render_error(err: AyError) {
         print!(" ");
         j += 1;
     }
-
+    
+    print!(" ");
     for mut i in 0..line_size {
         print!("^");
         i += 1;
@@ -979,10 +981,16 @@ impl Parser {
                     line: self.current_token.as_ref().unwrap().line.clone(),
                 });
             }
+            
             _ => {
                 return Err(AyError {
-                    error_type: ErrorType::UnexpectedError,
-                    message: "Unexpected token".to_owned(),
+                    error_type: ErrorType::SyntaxError,
+                    message: format!(
+                        "Unexpected token Type:'{:?}', Value: '{}'", token.type_ , match token.val_{
+                            Some(s) =>s,
+                            None => "It doesnt not has a value".to_string()
+                        }
+                    ),
                     line_number: self.current_token.as_ref().unwrap().line_number,
                     line: self.current_token.as_ref().unwrap().line.clone(),
                 });
@@ -1258,6 +1266,10 @@ impl Parser {
             self.advance();
             while self.current_token.clone().unwrap().type_ == TokenType::NL {
                 self.advance();
+            }
+
+            if self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::LCURLPAREN){
+                
             }
             let condition = self.expression()?;
 

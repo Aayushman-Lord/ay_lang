@@ -1,7 +1,5 @@
 use core::{fmt, panic};
 use std::collections::HashMap;
-use std::f32::consts::E;
-use std::fmt::format;
 use std::{fs, process::exit, vec};
 // use std::env;
 
@@ -42,7 +40,7 @@ fn render_error(err: AyError) {
         print!(" ");
         j += 1;
     }
-    
+
     print!(" ");
     for mut i in 0..line_size {
         print!("^");
@@ -841,9 +839,32 @@ impl Parser {
         return self.current_token.clone();
     }
 
-    fn factor(&mut self) -> Result<ASTNode, AyError> {
-        let token = self.current_token.as_ref().unwrap().clone();
+    // WARNING: USE VERY CAREFULLY
+    fn deadvance(&mut self) -> Option<Token> {
+        self.index -= 1;
 
+        if self.index < self.tokens.len() && self.index > 0{
+            self.current_token = Some(self.tokens[self.index].clone());
+            return self.current_token.clone();
+        }
+        self.current_token = None;
+        return self.current_token.clone();
+    }
+
+    fn factor(&mut self) -> Result<ASTNode, AyError> {
+        if self.current_token.is_none() {
+            while self.current_token.is_none(){
+                self.deadvance(); // Used 'very carefully'
+            }
+            return Err(AyError {
+                error_type: ErrorType::SyntaxError,
+                message: "Expected a factor found none".to_owned(),
+                line_number: self.current_token.as_ref().unwrap().line_number,
+                line: self.current_token.as_ref().unwrap().line.clone(),
+            });
+        }
+        
+        let token = self.current_token.as_ref().unwrap().clone();
         // Handles Numerical factors
         match token.type_ {
             TokenType::PLUS | TokenType::MINUS => {
@@ -981,14 +1002,16 @@ impl Parser {
                     line: self.current_token.as_ref().unwrap().line.clone(),
                 });
             }
-            
+
             _ => {
                 return Err(AyError {
                     error_type: ErrorType::SyntaxError,
                     message: format!(
-                        "Unexpected token Type:'{:?}', Value: '{}'", token.type_ , match token.val_{
-                            Some(s) =>s,
-                            None => "It doesnt not has a value".to_string()
+                        "Unexpected token Type:'{:?}', Value: '{}'",
+                        token.type_,
+                        match token.val_ {
+                            Some(s) => s,
+                            None => "It doesnt not has a value".to_string(),
                         }
                     ),
                     line_number: self.current_token.as_ref().unwrap().line_number,
@@ -1268,9 +1291,11 @@ impl Parser {
                 self.advance();
             }
 
-            if self.current_token.as_ref().is_some_and(|t| t.type_ == TokenType::LCURLPAREN){
-                
-            }
+            if self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::LCURLPAREN)
+            {}
             let condition = self.expression()?;
 
             let mut else_body: Vec<ASTNode> = vec![];

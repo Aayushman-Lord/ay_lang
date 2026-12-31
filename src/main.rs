@@ -843,7 +843,7 @@ impl Parser {
     fn deadvance(&mut self) -> Option<Token> {
         self.index -= 1;
 
-        if self.index < self.tokens.len() && self.index > 0{
+        if self.index < self.tokens.len() && self.index > 0 {
             self.current_token = Some(self.tokens[self.index].clone());
             return self.current_token.clone();
         }
@@ -853,8 +853,8 @@ impl Parser {
 
     fn factor(&mut self) -> Result<ASTNode, AyError> {
         if self.current_token.is_none() {
-            while self.current_token.is_none(){
-                self.deadvance(); // Used 'very carefully'
+            while self.current_token.is_none() {
+                self.deadvance(); // Used 'very carefully
             }
             return Err(AyError {
                 error_type: ErrorType::SyntaxError,
@@ -863,7 +863,7 @@ impl Parser {
                 line: self.current_token.as_ref().unwrap().line.clone(),
             });
         }
-        
+
         let token = self.current_token.as_ref().unwrap().clone();
         // Handles Numerical factors
         match token.type_ {
@@ -1165,8 +1165,15 @@ impl Parser {
 
     fn expression(&mut self) -> Result<Option<ASTNode>, AyError> {
         if self.current_token.is_none() {
-            println!("Error: no tokens found");
-            exit(1);
+            while self.current_token.is_none() {
+                self.deadvance(); // Used 'very carefully
+            }
+            return Err(AyError {
+                error_type: ErrorType::SyntaxError,
+                message: "Expected a factor found none".to_owned(),
+                line_number: self.current_token.as_ref().unwrap().line_number,
+                line: self.current_token.as_ref().unwrap().line.clone(),
+            });
         }
 
         // process continue
@@ -1238,14 +1245,46 @@ impl Parser {
         {
             self.advance();
             if self.current_token.as_ref().unwrap().type_ != TokenType::IDENITFIER {
-                println!("Syntax Error: expected an IDENITFIER.");
-                exit(1);
+                if self.current_token.is_none() {
+                    while self.current_token.is_none() {
+                        self.deadvance(); // Used 'very carefully
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected an identifier found none".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
+                }
+
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    message: "Expectd an identifier".to_owned(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                    line: self.current_token.as_ref().unwrap().line.clone(),
+                });
             }
             let var_name = self.current_token.clone().unwrap().val_.unwrap();
             self.advance();
 
             if self.current_token.as_ref().unwrap().type_ != TokenType::EQ {
-                println!("Syntax Error: expected '=' ");
+                if self.current_token.is_none() {
+                    while self.current_token.is_none() {
+                        self.deadvance(); // Used 'very carefully
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected a factor found none".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
+                }
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    message: "Expected '='".to_string(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                    line: self.current_token.as_ref().unwrap().line.to_string(),
+                });
             }
             self.advance();
 
@@ -1410,7 +1449,17 @@ impl Parser {
                 self.advance();
             }
             if self.current_token.clone().unwrap().type_ != TokenType::LCURLPAREN {
-                panic!("Statement: Error: expected left curly bracket.");
+                if self.current_token.is_none() {
+                    while self.current_token.is_none() {
+                        self.deadvance(); // Used 'very carefully
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected '{' found none".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
+                }
             }
             self.advance();
 
@@ -1454,7 +1503,23 @@ impl Parser {
                     .as_ref()
                     .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
                 {
-                    panic!("Statement: Error: epected left curly bracket.")
+                    if self.current_token.is_none() {
+                        while self.current_token.is_none() {
+                            self.deadvance(); // Used 'very carefully
+                        }
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected a '{' found none".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expectd a '{'.".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
                 }
                 self.advance();
 
@@ -1596,7 +1661,23 @@ impl Parser {
                 .as_ref()
                 .is_some_and(|t| t.type_ != TokenType::IDENITFIER)
             {
-                panic!("Parser: Error: expected an identifier after keyword 'func'.");
+                if self.current_token.is_none() {
+                    while self.current_token.is_none() {
+                        self.deadvance(); // Used 'very carefully
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected an identifier found none".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
+                }
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    message: "Expectd an identifier".to_owned(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                    line: self.current_token.as_ref().unwrap().line.clone(),
+                });
             }
 
             let identifier = self.current_token.clone().unwrap().val_.unwrap();
@@ -1606,7 +1687,23 @@ impl Parser {
                 .as_ref()
                 .is_some_and(|t| t.type_ != TokenType::LPAREN)
             {
-                panic!("Parser: Error: expected a left parenthesis.");
+                if self.current_token.is_none() {
+                    while self.current_token.is_none() {
+                        self.deadvance(); // Used 'very carefully
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected a '{' found none".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
+                }
+                return Err(AyError {
+                    error_type: ErrorType::SyntaxError,
+                    message: "Expected '{'".to_owned(),
+                    line_number: self.current_token.as_ref().unwrap().line_number,
+                    line: self.current_token.as_ref().unwrap().line.clone(),
+                });
             }
             self.advance();
 
@@ -1622,7 +1719,23 @@ impl Parser {
                     .as_ref()
                     .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
                 {
-                    panic!("Parser: Error: expected left curly bracket.");
+                    if self.current_token.is_none() {
+                        while self.current_token.is_none() {
+                            self.deadvance(); // Used 'very carefully
+                        }
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected a '{' found none".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expectd a '{'".to_string(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
                 }
                 self.advance();
                 let mut body: Vec<ASTNode> = vec![];
@@ -1686,7 +1799,23 @@ impl Parser {
                     .as_ref()
                     .is_some_and(|t| t.type_ != TokenType::RPAREN)
                 {
-                    panic!("Parser: Error: expected right bracket.");
+                    if self.current_token.is_none() {
+                        while self.current_token.is_none() {
+                            self.deadvance(); // Used 'very carefully
+                        }
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected a factor found none".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected a ')'".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
                 }
                 self.advance();
 
@@ -1695,7 +1824,23 @@ impl Parser {
                     .as_ref()
                     .is_some_and(|t| t.type_ != TokenType::LCURLPAREN)
                 {
-                    panic!("Parser: Error: expected right bracket.");
+                    if self.current_token.is_none() {
+                        while self.current_token.is_none() {
+                            self.deadvance(); // Used 'very carefully
+                        }
+                        return Err(AyError {
+                            error_type: ErrorType::SyntaxError,
+                            message: "Expected a '{' found none".to_owned(),
+                            line_number: self.current_token.as_ref().unwrap().line_number,
+                            line: self.current_token.as_ref().unwrap().line.clone(),
+                        });
+                    }
+                    return Err(AyError {
+                        error_type: ErrorType::SyntaxError,
+                        message: "Expected a '{'".to_owned(),
+                        line_number: self.current_token.as_ref().unwrap().line_number,
+                        line: self.current_token.as_ref().unwrap().line.clone(),
+                    });
                 }
                 self.advance();
 
@@ -1737,8 +1882,6 @@ impl Parser {
                     body: body,
                 }));
             }
-
-            panic!("Parser : Error: ITS UNREACHABLE.");
         }
         Ok(match self.expression()? {
             Some(s) => s,

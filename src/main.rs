@@ -1,5 +1,6 @@
-use core::{fmt, panic};
+use core::{fmt, num, panic};
 use std::collections::HashMap;
+use std::fmt::format;
 use std::{fs, process::exit, vec};
 // use std::env;
 
@@ -10,6 +11,7 @@ use std::{fs, process::exit, vec};
 enum ErrorType {
     UnexpectedError,
     SyntaxError,
+    RuntimeError,
 }
 
 impl fmt::Display for ErrorType {
@@ -17,6 +19,7 @@ impl fmt::Display for ErrorType {
         match self {
             ErrorType::UnexpectedError => write!(f, "Unexpected Error"),
             ErrorType::SyntaxError => write!(f, "Syntax Error"),
+            ErrorType::RuntimeError => write!(f, "Runtime Error"),
         }
     }
 }
@@ -1229,6 +1232,21 @@ impl Parser {
                 .is_some_and(|t| t.val_ == Some("RETURN".to_owned()))
         {
             self.advance();
+            if self
+                .current_token
+                .as_ref()
+                .is_some_and(|t| t.type_ == TokenType::NL)
+            {
+                while self
+                    .current_token
+                    .as_ref()
+                    .is_some_and(|t| t.type_ == TokenType::NL)
+                {
+                    self.advance();
+                }
+
+                return Ok(Some(ASTNode::Return(ReturnNode { expr: None })));
+            }
             if self.current_token.is_some() {
                 let return_stuff = self.expression()?;
                 self.advance();
@@ -1236,7 +1254,6 @@ impl Parser {
                     expr: Some(Box::new(return_stuff.unwrap())),
                 })));
             }
-            return Ok(Some(ASTNode::Return(ReturnNode { expr: None })));
         }
 
         // Process variables
@@ -1926,207 +1943,313 @@ fn to_bool(s: String) -> bool {
 }
 
 impl Interpreter {
-    fn visit(&mut self, node: ASTNode) -> DTypes {
+    fn visit(&mut self, node: ASTNode) -> Result<DTypes, AyError> {
         match node {
             ASTNode::Boolean(b_node) => {
-                return DTypes::boolean(match b_node.token.val_ {
+                return Ok(DTypes::boolean(match b_node.token.val_ {
                     Some(s) => to_bool(s),
-                    _ => panic!("Interpreter: Error: Expected true/false got None"),
-                });
+                    None => {
+                        return Err(AyError {
+                            error_type: ErrorType::RuntimeError,
+                            message: "Expected a bool(like true or false)".to_owned(),
+                            line_number: b_node.token.line_number,
+                            line: b_node.token.line,
+                        });
+                    }
+                }));
             }
 
             ASTNode::Number(number) => {
-                let num_str = number.token.val_.unwrap();
+                let num_str = match number.token.val_ {
+                    Some(s) => s,
+                    None => {
+                        return Err(AyError {
+                            error_type: ErrorType::RuntimeError,
+                            message: "Expected a number found none".to_owned(),
+                            line_number: number.token.line_number,
+                            line: number.token.line,
+                        });
+                    }
+                };
                 let num: f64 = num_str.parse().unwrap();
-                return DTypes::float(num);
+                return Ok(DTypes::float(num));
             }
 
             ASTNode::UnaryOp(u_node) => {
                 let op = u_node.op;
                 if op == TokenType::PLUS {
-                    let mut value = Self::visit(self, *u_node.operand);
+                    let mut value = Self::visit(self, *u_node.operand)?;
 
                     match value {
-                        DTypes::float(f) => return DTypes::float(f * 1.0),
+                        DTypes::float(f) => return Ok(DTypes::float(f * 1.0)),
                         _ => {
-                            return DTypes::str(
-                                "Error: cannot use '+' on an alone string/bool".to_owned(),
-                            );
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: "Expected a number".to_owned(),
+                                line_number: 0,
+                                line: "Cannot show this line bcz im lazy as f.".to_owned(),
+                            });
                         }
                     };
                 } else if op == TokenType::MINUS {
-                    let mut value = Self::visit(self, *u_node.operand);
+                    let mut value = Self::visit(self, *u_node.operand)?;
 
                     match value {
-                        DTypes::float(f) => return DTypes::float(f * -1.0),
+                        DTypes::float(f) => return Ok(DTypes::float(f * -1.0)),
                         _ => {
-                            return DTypes::str(
-                                "Error: cannot use '-' on an alone string/bool".to_owned(),
-                            );
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: "Expected a number".to_owned(),
+                                line_number: 0,
+                                line: "I can't show the line bcz im lazy as f.".to_owned(),
+                            });
                         }
                     };
                 } else {
-                    println!("Error: Unkown operator used in unary operation");
-                    exit(1);
+                    return Err(AyError {
+                        error_type: ErrorType::RuntimeError,
+                        message: format!("Unkown operator used '{:?}'", op),
+                        line_number: 0,
+                        line: "can't show the fking line bcz im lazy.".to_owned(),
+                    });
                 }
             }
 
             ASTNode::BinaryOp(b_node) => {
                 let op = b_node.op;
-                let left = self.visit(*b_node.left_node);
-                let right = self.visit(*b_node.right_node);
+                let left = self.visit(*b_node.left_node)?;
+                let right = self.visit(*b_node.right_node)?;
 
-                match (left, right) {
+                match (left.clone(), right.clone()) {
                     (DTypes::float(l), DTypes::float(r)) => match op {
-                        TokenType::PLUS => DTypes::float(l + r),
-                        TokenType::MINUS => DTypes::float(l - r),
-                        TokenType::MUL => DTypes::float(l * r),
-                        TokenType::DIV => DTypes::float(l / r),
-                        TokenType::MODILUS => DTypes::float(l % r),
+                        TokenType::PLUS => Ok(DTypes::float(l + r)),
+                        TokenType::MINUS => Ok(DTypes::float(l - r)),
+                        TokenType::MUL => Ok(DTypes::float(l * r)),
+                        TokenType::DIV => Ok(DTypes::float(l / r)),
+                        TokenType::MODILUS => Ok(DTypes::float(l % r)),
                         _ => {
-                            panic!("Unknown operator in binary operation");
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!("Unkown operator used '{:?}'", op),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            });
                         }
                     },
                     (DTypes::str(l), DTypes::float(r)) => match op {
-                        TokenType::PLUS => DTypes::str(l + &r.to_string()),
+                        TokenType::PLUS => Ok(DTypes::str(l + &r.to_string())),
                         _ => {
-                            panic!("Error: cannot use operator here");
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!(
+                                    "cant do this operation on string and float i.e string {:?} float ",
+                                    op
+                                ),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            });
                         }
                     },
                     (DTypes::float(l), DTypes::str(r)) => match op {
-                        TokenType::PLUS => DTypes::str(l.to_string() + &r),
+                        TokenType::PLUS => Ok(DTypes::str(l.to_string() + &r)),
                         _ => {
-                            panic!("Error: cannot use operator here");
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!(
+                                    "cant do this operation on string and float i.e float {:?} string ",
+                                    op
+                                ),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            });
                         }
                     },
                     (DTypes::str(l), DTypes::str(r)) => match op {
-                        TokenType::PLUS => DTypes::str(l + &r),
+                        TokenType::PLUS => Ok(DTypes::str(l + &r)),
                         _ => {
-                            panic!("Error: cannot use operator here");
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!(
+                                    "cant do this operation on string and string i.e string {:?} string ",
+                                    op
+                                ),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            });
                         }
                     },
                     _ => {
-                        DTypes::str("Error: cannot perform arithmetic on thease values".to_owned())
+                        return Err(AyError {
+                            error_type: ErrorType::RuntimeError,
+                            message: format!(
+                                "cant do this operation on {:?} and {:?} i.e {:?} {:?} {:?} ",
+                                left, right, left, op, right
+                            ),
+                            line_number: 0,
+                            line: "can't show line, im lazy".to_owned(),
+                        });
                     }
                 }
             }
 
             ASTNode::Comprasion(b_node) => {
                 let op = b_node.op;
-                let left = self.visit(*b_node.left);
-                let right = self.visit(*b_node.right);
+                let left = self.visit(*b_node.left)?;
+                let right = self.visit(*b_node.right)?;
 
-                match (left, right) {
+                match (left.clone(), right.clone()) {
                     (DTypes::float(l), DTypes::float(r)) => match op {
                         TokenType::EQUALTO => {
                             if l == r {
-                                return DTypes::boolean(true);
+                                return Ok(DTypes::boolean(true));
                             }
-                            return DTypes::boolean(false);
+                            return Ok(DTypes::boolean(false));
                         }
                         TokenType::NOTEQUALTO => {
                             if l != r {
-                                return DTypes::boolean(true);
+                                return Ok(DTypes::boolean(true));
                             }
-                            return DTypes::boolean(false);
+                            return Ok(DTypes::boolean(false));
                         }
                         TokenType::LESSTHAN => {
                             if l < r {
-                                return DTypes::boolean(true);
+                                return Ok(DTypes::boolean(true));
                             }
-                            return DTypes::boolean(false);
+                            return Ok(DTypes::boolean(false));
                         }
                         TokenType::GREATERTHAN => {
                             if l > r {
-                                return DTypes::boolean(true);
+                                return Ok(DTypes::boolean(true));
                             }
-                            return DTypes::boolean(false);
+                            return Ok(DTypes::boolean(false));
                         }
                         TokenType::LESSTHANEQUALTO => {
                             if l <= r {
-                                return DTypes::boolean(true);
+                                return Ok(DTypes::boolean(true));
                             }
-                            return DTypes::boolean(false);
+                            return Ok(DTypes::boolean(false));
                         }
                         TokenType::GREATERTHANEQUALTO => {
                             if l >= r {
-                                return DTypes::boolean(true);
+                                return Ok(DTypes::boolean(true));
                             }
-                            return DTypes::boolean(false);
+                            return Ok(DTypes::boolean(false));
                         }
-                        _ => panic!("Error: unkown Op."),
+                        _ => {
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!("Cannot use '{:?}' in comprasion bro.", op),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            });
+                        }
                     },
-                    _ => panic!("Error: mismatched Dtypes"),
+                    (DTypes::str(l), DTypes::str(r)) => match op {
+                        TokenType::EQUALTO => {
+                            if l == r {
+                                return Ok(DTypes::boolean(true));
+                            }
+                            return Ok(DTypes::boolean(false));
+                        }
+                        _ => {
+                            return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!("cant do this operation on string: '{:?}' ", op),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            });
+                        }
+                    },
+                    _ => {
+                        return Err(AyError {
+                            error_type: ErrorType::RuntimeError,
+                            message: format!("can't compare {:?} with {:?}", left, right),
+                            line_number: 0,
+                            line: "can't show line, im lazy".to_owned(),
+                        });
+                    }
                 }
             }
 
             ASTNode::VariableDeclareation(v_node) => {
                 let node = *v_node.value;
-                let value = self.visit(node);
+                let value = self.visit(node)?;
 
                 self.var_list
                     .insert(v_node.var_name.to_string(), value.clone());
 
-                value
+                Ok(value)
             }
 
             ASTNode::Identifier_(id_node) => {
-                let var_name = id_node.name;
-                let result = self
-                    .var_list
-                    .get(&var_name)
-                    .expect(&format!("Error: Variable not found: {}", var_name));
+                let var_name = id_node.name.clone();
+                let result = match self.var_list.get(&var_name){
+                    Some(s) => s,
+                    None => return Err(AyError {
+                                error_type: ErrorType::RuntimeError,
+                                message: format!("cannot find this variable '{:?}'", id_node),
+                                line_number: 0,
+                                line: "can't show line, im lazy".to_owned(),
+                            })
+                };
 
-                result.clone()
+                Ok(result.clone())
             }
 
             ASTNode::String(str_node) => {
                 if str_node.value == Option::None {
-                    return DTypes::str(String::from(""));
+                    return Ok(DTypes::str(String::from("")));
                 }
-                DTypes::str(str_node.value.unwrap())
+                Ok(DTypes::str(str_node.value.unwrap()))
             }
 
             ASTNode::If(if_node) => {
-                let mut condition = self.visit(if_node.condition.unwrap());
+                let mut condition = self.visit(if_node.condition.unwrap())?;
 
                 match condition {
                     DTypes::boolean(b) => {
                         if b == true {
                             for node in if_node.body {
-                                match self.visit(node) {
+                                match self.visit(node)? {
                                     DTypes::Return(r) => {
-                                        return DTypes::Return(r);
+                                        return Ok(DTypes::Return(r));
                                     }
                                     _ => (),
                                 };
                             }
                         } else if let Some(nodes) = if_node.else_body {
                             for node in nodes {
-                                match self.visit(node) {
+                                match self.visit(node)? {
                                     DTypes::Return(r) => {
-                                        return DTypes::Return(r);
+                                        return Ok(DTypes::Return(r));
                                     }
                                     _ => (),
                                 };
                             }
                         }
 
-                        return DTypes::NULL;
+                        return Ok(DTypes::NULL);
                     }
-                    _ => panic!("Interpreter: Error: Expected a boolean as condition."),
+                    _ => {
+                        return Err(AyError {
+                            error_type: ErrorType::RuntimeError,
+                            message: format!("Expected a condition found '{:?}'", condition),
+                            line_number: 0,
+                            line: "can't show line, im lazy".to_owned(),
+                        });
+                    }
                 }
             }
 
             ASTNode::Keyword(k_node) => {
-                return DTypes::keyword(k_node.val_);
+                return Ok(DTypes::keyword(k_node.val_));
             }
 
             ASTNode::Ladder(l_node) => {
                 let list = l_node.ladder_list;
 
                 for steps in list {
-                    let condition = self.visit(steps.0.clone());
+                    let condition = self.visit(steps.0.clone())?;
                     let nodes = steps.1;
 
                     match condition {
@@ -2142,9 +2265,9 @@ impl Interpreter {
                                         _ => (),
                                     }
 
-                                    match self.visit(node) {
+                                    match self.visit(node)? {
                                         DTypes::Return(r) => {
-                                            return DTypes::Return(r);
+                                            return Ok(DTypes::Return(r));
                                         }
                                         _ => (),
                                     };
@@ -2155,33 +2278,38 @@ impl Interpreter {
                         DTypes::keyword(k) => {
                             if k == "DEFAULT" {
                                 for node in nodes {
-                                    match self.visit(node) {
+                                    match self.visit(node)? {
                                         DTypes::Return(r) => {
-                                            return DTypes::Return(r);
+                                            return Ok(DTypes::Return(r));
                                         }
                                         _ => (),
                                     };
                                 }
-                                return DTypes::NULL;
+                                return Ok(DTypes::NULL);
                             } else {
-                                panic!("Interpreter: Error: cannot use keyword as a condition.")
+                                return Err(AyError {
+                                    error_type: ErrorType::RuntimeError,
+                                    message: format!("cannot use '{:?}' as a condition.", k),
+                                    line_number: 0,
+                                    line: "can't show line, im lazy".to_owned(),
+                                });
                             }
                         }
                         _ => panic!("Interpreter: Error: expected a bool as condition."),
                     }
                 }
 
-                DTypes::NULL
+                Ok(DTypes::NULL)
             }
 
             ASTNode::While(w_node) => {
                 if w_node.body.is_none() {
-                    return DTypes::NULL;
+                    return Ok(DTypes::NULL);
                 }
 
                 let nodes = w_node.body.unwrap();
                 loop {
-                    let condition = self.visit(*w_node.conditon.clone());
+                    let condition = self.visit(*w_node.conditon.clone())?;
                     match condition {
                         DTypes::boolean(b) => {
                             if !b {
@@ -2189,9 +2317,9 @@ impl Interpreter {
                             }
                             let mut continue_ = false;
                             for node in &nodes {
-                                match self.visit(node.to_owned()) {
+                                match self.visit(node.to_owned())? {
                                     DTypes::Return(r) => {
-                                        return DTypes::Return(r);
+                                        return Ok(DTypes::Return(r));
                                     }
                                     _ => (),
                                 }
@@ -2203,7 +2331,7 @@ impl Interpreter {
                         _ => panic!("Error: cannot use '{:?}' as a condition", condition),
                     }
                 }
-                DTypes::NULL
+                Ok(DTypes::NULL)
             }
 
             ASTNode::Func(f_node) => {
@@ -2213,13 +2341,13 @@ impl Interpreter {
 
                 self.func_register.insert(identifier, (args, body));
 
-                DTypes::NULL
+                Ok(DTypes::NULL)
             }
 
             ASTNode::FuncCall(fc_node) => {
                 if &fc_node.identifier == "print" {
                     for arg in &fc_node.args {
-                        let arg_ = self.visit(arg.clone());
+                        let arg_ = self.visit(arg.clone())?;
                         match arg_ {
                             DTypes::boolean(b) => print!("{}", b),
                             DTypes::float(b) => print!("{}", b),
@@ -2228,14 +2356,16 @@ impl Interpreter {
                         }
                     }
                     println!();
-                    return DTypes::str("".to_owned());
+                    return Ok(DTypes::str("".to_owned()));
                 }
 
                 if !self.func_register.contains_key(&fc_node.identifier) {
-                    panic!(
-                        "Interpreter: Runtime Error: function '{}' not found",
-                        fc_node.identifier
-                    )
+                    return Err(AyError {
+                        error_type: ErrorType::RuntimeError,
+                        message: format!("Unkown function '{:?}'", fc_node.identifier),
+                        line_number: 0,
+                        line: "can't show line, im lazy".to_owned(),
+                    });
                 }
 
                 let func = self.func_register.get(&fc_node.identifier).unwrap().clone();
@@ -2248,34 +2378,40 @@ impl Interpreter {
                         .clone()
                         .1
                     {
-                        match self.visit(node.clone()) {
-                            DTypes::Return(r) => return *r,
+                        match self.visit(node.clone())? {
+                            DTypes::Return(r) => return Ok(*r),
                             _ => (),
                         }
                     }
-                    return DTypes::NULL;
+                    return Ok(DTypes::NULL);
                 }
 
-                if &fc_node.args.len() > &func.0.len() || &fc_node.args.len() < &func.0.len() {
-                    panic!(
-                        "Interpreter: Runtime Error: function call missing args or has more args than expected."
-                    );
+                if &fc_node.args.len() != &func.0.len(){
+                    return Err(AyError {
+                        error_type: ErrorType::RuntimeError,
+                        message: format!(
+                            "function call '{:?}()' missing arguments or has more arguments than expected.",
+                            fc_node.identifier
+                        ),
+                        line_number: 0,
+                        line: "can't show line, im lazy".to_owned(),
+                    });
                 }
 
                 let args = func.0.clone();
                 let mut i: usize = 0;
 
                 for arg in args.clone() {
-                    let value = self.visit(fc_node.args[i].clone());
+                    let value = self.visit(fc_node.args[i].clone())?;
 
                     self.var_list.insert(arg.clone(), value);
                     i += 1;
                 }
 
                 for node in func.1 {
-                    match self.visit(node) {
+                    match self.visit(node)? {
                         DTypes::Return(r) => {
-                            return *r;
+                            return Ok(*r);
                         }
                         _ => (),
                     }
@@ -2285,19 +2421,23 @@ impl Interpreter {
                     self.var_list.remove(&arg.clone());
                 }
 
-                DTypes::NULL
+                Ok(DTypes::NULL)
             }
 
             ASTNode::Return(r_node) => {
                 if r_node.expr.is_some() {
-                    return DTypes::Return(Box::new(self.visit(*r_node.expr.unwrap())));
+                    return Ok(DTypes::Return(Box::new(self.visit(*r_node.expr.unwrap())?)));
                 }
-                DTypes::NULL
+                Ok(DTypes::NULL)
             }
 
             _ => {
-                println!("Interpreter: Error: Unkown node: {:?}", node);
-                exit(1);
+                return Err(AyError {
+                    error_type: ErrorType::RuntimeError,
+                    message: format!("SUPER ERROR: UNKOWN NODE '{:?}'", node),
+                    line_number: 0,
+                    line: "can't show line, im lazy".to_owned(),
+                });
             }
         }
     }
@@ -2306,8 +2446,8 @@ impl Interpreter {
 fn main() {
     // let args: Vec<String> = env::args().collect();
     // let program_name = args[1].clone();
-    let content: Result<String, std::io::Error> = fs::read_to_string("file.ayl");
-
+    let content:Result<String, std::io::Error>  = fs::read_to_string("file.ayl");
+    
     let code = match content {
         Ok(code) => code,
         Err(err) => {
@@ -2315,6 +2455,10 @@ fn main() {
             return;
         }
     };
+
+    if code.trim().is_empty(){
+        return
+    }
 
     let lexed_code = match lexer(&code) {
         Ok(o) => o,
@@ -2338,6 +2482,7 @@ fn main() {
         var_list: HashMap::new(),
         func_register: HashMap::new(),
     };
+
     let parsed_code_vec = parser.parse();
 
     // println!("{:?}", parsed_code_vec);
@@ -2351,6 +2496,12 @@ fn main() {
     };
 
     for node in code {
-        interpreter.visit(node);
+        match interpreter.visit(node) {
+            Ok(o) => o,
+            Err(e) => {
+                render_error(e);
+                return;
+            }
+        };
     }
 }

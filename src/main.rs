@@ -8,12 +8,10 @@ mod nodes;
 mod parser;
 mod tokens;
 
-use error_stuf::{AyError, ErrorType, render_error};
+use error_stuf::{render_error};
 use interpreter::*;
 use lexer::lexer;
-use nodes::*;
 use parser::*;
-use tokens::TokenType;
 // use std::env;
 
 fn main() {

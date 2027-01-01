@@ -33,15 +33,15 @@ pub fn render_error(err: AyError) {
     println!("{}| {}", err.line_number + 1, err.line);
 
     print!(" ");
-    for mut j in 0..number_size {
+    for mut _j in 0..number_size {
         print!(" ");
-        j += 1;
+        _j += 1;
     }
 
     print!(" ");
-    for mut i in 0..line_size {
+    for mut _i in 0..line_size {
         print!("^");
-        i += 1;
+        _i += 1;
     }
     println!();
     println!();

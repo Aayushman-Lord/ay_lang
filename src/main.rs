@@ -1,7 +1,6 @@
-use core::{fmt, num, panic};
+use core::{fmt, panic};
 use std::collections::HashMap;
-use std::fmt::format;
-use std::{fs, process::exit, vec};
+use std::{fs, vec};
 // use std::env;
 
 // ###########
@@ -1112,7 +1111,7 @@ impl Parser {
     }
 
     fn comprasion(&mut self) -> Result<ASTNode, AyError> {
-        let mut left = self.arithmetic()?;
+        let left = self.arithmetic()?;
 
         let mut trm: CompOpNode;
 
@@ -1800,15 +1799,15 @@ impl Parser {
                 .as_ref()
                 .is_some_and(|t| t.type_ == TokenType::IDENITFIER)
             {
-                let mut identifier_arg = String::from("");
+                let mut _identifier_arg = String::from("");
                 while self
                     .current_token
                     .as_ref()
                     .is_some_and(|t| t.type_ == TokenType::IDENITFIER)
                 {
-                    identifier_arg = self.current_token.clone().unwrap().val_.unwrap();
+                    _identifier_arg = self.current_token.clone().unwrap().val_.unwrap();
                     self.advance();
-                    args.push(identifier_arg);
+                    args.push(_identifier_arg);
                 }
 
                 if self
@@ -1900,6 +1899,7 @@ impl Parser {
                 }));
             }
         }
+
         Ok(match self.expression()? {
             Some(s) => s,
             None => {
@@ -2183,14 +2183,16 @@ impl Interpreter {
 
             ASTNode::Identifier_(id_node) => {
                 let var_name = id_node.name.clone();
-                let result = match self.var_list.get(&var_name){
+                let result = match self.var_list.get(&var_name) {
                     Some(s) => s,
-                    None => return Err(AyError {
-                                error_type: ErrorType::RuntimeError,
-                                message: format!("cannot find this variable '{:?}'", id_node),
-                                line_number: 0,
-                                line: "can't show line, im lazy".to_owned(),
-                            })
+                    None => {
+                        return Err(AyError {
+                            error_type: ErrorType::RuntimeError,
+                            message: format!("cannot find this variable '{:?}'", id_node),
+                            line_number: 0,
+                            line: "can't show line, im lazy".to_owned(),
+                        });
+                    }
                 };
 
                 Ok(result.clone())
@@ -2321,6 +2323,12 @@ impl Interpreter {
                                     DTypes::Return(r) => {
                                         return Ok(DTypes::Return(r));
                                     }
+                                    DTypes::keyword(k) => {
+                                        if k == "CONTINUE" {
+                                            continue_ = true;
+                                            break;
+                                        }
+                                    }
                                     _ => (),
                                 }
                             }
@@ -2386,7 +2394,7 @@ impl Interpreter {
                     return Ok(DTypes::NULL);
                 }
 
-                if &fc_node.args.len() != &func.0.len(){
+                if &fc_node.args.len() != &func.0.len() {
                     return Err(AyError {
                         error_type: ErrorType::RuntimeError,
                         message: format!(
@@ -2429,16 +2437,14 @@ impl Interpreter {
                     return Ok(DTypes::Return(Box::new(self.visit(*r_node.expr.unwrap())?)));
                 }
                 Ok(DTypes::NULL)
-            }
-
-            _ => {
-                return Err(AyError {
-                    error_type: ErrorType::RuntimeError,
-                    message: format!("SUPER ERROR: UNKOWN NODE '{:?}'", node),
-                    line_number: 0,
-                    line: "can't show line, im lazy".to_owned(),
-                });
-            }
+            } // _ => {
+              //     return Err(AyError {
+              //         error_type: ErrorType::RuntimeError,
+              //         message: format!("SUPER ERROR: UNKOWN NODE '{:?}'", node),
+              //         line_number: 0,
+              //         line: "can't show line, im lazy".to_owned(),
+              //     });
+              // }
         }
     }
 }
@@ -2446,8 +2452,8 @@ impl Interpreter {
 fn main() {
     // let args: Vec<String> = env::args().collect();
     // let program_name = args[1].clone();
-    let content:Result<String, std::io::Error>  = fs::read_to_string("file.ayl");
-    
+    let content: Result<String, std::io::Error> = fs::read_to_string("file.ayl");
+
     let code = match content {
         Ok(code) => code,
         Err(err) => {
@@ -2456,8 +2462,8 @@ fn main() {
         }
     };
 
-    if code.trim().is_empty(){
-        return
+    if code.trim().is_empty() {
+        return;
     }
 
     let lexed_code = match lexer(&code) {
